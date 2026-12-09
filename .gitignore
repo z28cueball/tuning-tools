@@ -1,0 +1,15 @@
+# Python bytecode
+__pycache__/
+*.pyc
+
+# archives
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# configs and grab archives (never commit configs: they can contain passwords)
+*.ini
+*.conf
+*grab*
+*.bak

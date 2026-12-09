@@ -1,0 +1,37 @@
+USB RX - steps for the simpleusb (HamVOIP) analog FM receivers (radio -> CM108 USB interface -> HamVOIP)
+
+Applies to: 146.97 (node 597861), 224.06 (node 403981), 53.07 RX (node 1102) and 145.13's remote receivers 1301 and 1302; all target 4.0 kHz wide/unknown
+Run after all TX work is finished. Reference: a 1004 Hz tone received at the node's target deviation = 9600 peak into HamVOIP.
+simpleusb deemphasis is -1.10 dB at 1004 Hz (-0.61 dB with plfilter=yes), so switching deemphasis= moves the 1004 Hz level by about 1 dB; that is why the two-tone check comes before the level step.
+Tools and tones are in the folders tools/ and tones/ next to this file.
+Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone <repo URL> (<repo URL> is a placeholder; the repository does not exist yet); update later with git pull in the clone folder.
+
+Files per node (back each up before the first edit; values are from the 2026-12-06 config grab):
+  146.97  Tunbridge Pi              /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb.conf      [usb]      deemphasis=yes  rxmixerset=500
+  224.06  Claremont analog hub Pi   /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1001.conf  [usb1001]  deemphasis=no   rxmixerset=65
+  53.07 RX (1102) Claremont 6m RX Pi /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1102.conf  [usb1102]  deemphasis=no   rxmixerset=200
+  1301    Hartford Pi               /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1301.conf  [usb1301]  deemphasis not set (= no)  rxmixerset=200   ctcssfrom=usbinvert
+  1302    Claremont 6m RX Pi        /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1302.conf  [usb1302]  deemphasis not set (= no)  rxmixerset=200   ctcssfrom=no
+  (deemphasis= is in simpleusb.conf; rxmixerset= is in the simpleusb_tune_<device>.conf. rxboost= and plfilter= stay as they are.)
+
+Prerequisites:
+- Known-source transmitter: STILL TO BE CHOSEN. It must transmit on the node's receive frequency with standard 750 us pre-emphasis whose own emphasis is known (a radio that passed the TX check, or a service monitor), at a known deviation, and carry CTCSS wherever the node decodes it (1301 uses ctcssfrom=usbinvert; for any other receiver that decodes CTCSS, use the tone its radio is set to decode).
+- Level to reach a known deviation: a service monitor reading, or the Bessel null with a 1004 Hz tone at 2.414 kHz deviation raised by 4.0/2.414 (+4.4 dB, wide) or 2.5/2.414 (+0.3 dB, narrow).
+- Test one receiver at a time on 145.13 (main receiver, 1301 and 1302 would add together on the network; inferred from the app_rpt conference design, not traced line by line). Audio from 1301 and 1302 goes out 145.13 through the MMDVM TX path, so their rxmixerset= sets 145.13's on-air level for those users.
+
+How to read the level: run simpleusb-tune-menu for the device and open the RX voice display. It is 75 columns for 0-16384, linear: peak = column x 16384 / 75 (about 218 per column). The "3KHz" mark is column 32 (about 7200); a 9600 peak is about column 44. It is coarse (12 dB = a factor of 4 in columns).
+
+Background processes: none. Editing a .conf file needs your usual asterisk reload or restart, which drops that Pi's links for a moment; changes made in simpleusb-tune-menu apply live.
+
+Steps (repeat for each node):
+1 - Use the known-source transmitter (with CTCSS where the node needs it) to send tones/two-tone-alt-504-2016-1600.sln, or 504 Hz then 2016 Hz tones from a service monitor, at a normal level (the 504 Hz tone around 0.3-0.6 kHz deviation)
+2 - Use the simpleusb-tune-menu RX voice display to read the peak of the 504 Hz tone and of the 2016 Hz tone (columns x 16384 / 75)
+3 - Use python3 tools/two_tone_read.py rx usb-de-yes (or usb-de-no, matching the node's current deemphasis=) <504 peak> <2016 peak> to check deemphasis= in simpleusb.conf: expected 2016-vs-504 is +1.8 dB with deemphasis=yes (discriminator flat), or about +0.6 dB with deemphasis=no (radio output already de-emphasized)
+4 - Use the two_tone_read.py verdict to set deemphasis= in simpleusb.conf: with deemphasis=yes, about -9.5 dB means the radio output is already de-emphasized, so set deemphasis=no; with deemphasis=no, about +12 dB (+11.8 or +12.2) means nothing de-emphasizes, so set deemphasis=yes; a result at the expected value means leave it; then reload (if a source with flat audio is used, every expectation shifts by -11.4 dB and the tool does not do that shift)
+5 - Use the known-source transmitter sending a 1004 Hz tone at the node's target deviation (4.0 kHz; 2.5 kHz if the receiver cannot do wide), with CTCSS where needed, and the simpleusb-tune-menu RX voice display to read the 1004 Hz peak
+6 - Use that 1004 Hz peak to set rxmixerset= (0-999) in simpleusb-tune-menu, raising or lowering it from the node's current value until the display reads a 9600 peak (about column 44), then save in the tune menu
+7 - Use the saved simpleusb_tune_<device>.conf to record deemphasis= and rxmixerset= for the node (rxboost= and plfilter= unchanged)
+
+Notes:
+- 1301 and 1302 are 145.13's remote receivers: calibrate them here, one at a time.
+- Board and radio settings are not touched.

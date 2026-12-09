@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+# two_tone_read.py - turns two-tone emphasis-check readings into a verdict.
+#
+# TX check (read on the SDR spectrum while the node transmits tones/two-tone-*.sln):
+#   python3 two_tone_read.py tx <chain> <504 carrier dB> <504 sideband dB> <2016 carrier dB> <2016 sideband dB>
+#     carrier dB  = height of the carrier line; sideband dB = height of ONE first sideband
+#                   (504 Hz or 2016 Hz away from the carrier). Any dB scale, same for all four.
+#     <chain> = mmdvm | usb-pre-yes | usb-pre-no   (the node's current software emphasis)
+# RX check (read in HamVOIP while the receiver hears a pre-emphasized source sending the tones):
+#   python3 two_tone_read.py rx <chain> <504 peak> <2016 peak>
+#     peaks = linear int16 peaks (usrp_pcap_level.py, or the simpleusb-tune-menu RX display)
+#     <chain> = mmdvm | usb-de-yes | usb-de-no
+# Expected values come from two_tone_calc.py (source coefficients). Only Python 3 standard library.
+import math, sys
+
+def J(n, x):                     # Bessel J0/J1 by power series (exact enough for x < 4)
+    s, k, term = 0.0, 0, (x/2)**n / math.factorial(n)
+    while True:
+        s += term; k += 1
+        term *= -(x*x/4) / (k*(k+n))
+        if abs(term) < 1e-15: return s
+
+def beta_from_ratio_db(r_db):    # invert J1/J0 on 0 < beta < 2.405 (first carrier null)
+    lo, hi = 1e-6, 2.4048
+    for _ in range(200):
+        mid = (lo+hi)/2
+        if 20*math.log10(J(1, mid)/J(0, mid)) < r_db: lo = mid
+        else: hi = mid
+    return (lo+hi)/2
+
+# 2016-vs-504 Hz level difference (dB) for each wiring case, from two_tone_calc.py
+CASES = {
+ 'tx': {
+  'mmdvm':       [(12.30, 'radio input flat: PreEmphasis=1 is RIGHT'),
+                  (23.68, 'radio adds its own pre-emphasis (double): set PreEmphasis=0'),
+                  (0.05,  'no pre-emphasis anywhere: PreEmphasis is not active (check the ini line)')],
+  'usb-pre-yes': [(10.73, 'radio input flat: preemphasis=yes is RIGHT'),
+                  (22.11, 'radio mic path adds pre-emphasis (double): set preemphasis=no')],
+  'usb-pre-no':  [(-0.44, 'radio input flat, nothing pre-emphasizes: set preemphasis=yes'),
+                  (10.94, 'radio mic path pre-emphasizes: preemphasis=no is RIGHT')]},
+ 'rx': {
+  'mmdvm':       [(-1.96, 'discriminator flat: DeEmphasis=1 is RIGHT'),
+                  (-13.35,'radio output already de-emphasized (double): set DeEmphasis=0'),
+                  (11.43, 'no de-emphasis anywhere: DeEmphasis is not active (check the ini line)')],
+  'usb-de-yes':  [(1.85,  'discriminator flat: deemphasis=yes is RIGHT'),
+                  (-9.53, 'radio output already de-emphasized (double): set deemphasis=no')],
+  'usb-de-no':   [(12.0,  'discriminator flat, nothing de-emphasizes: set deemphasis=yes'),
+                  (0.6,   'radio output already de-emphasized: deemphasis=no is RIGHT')]}}
+
+def verdict(kind, chain, d):
+    cases = CASES[kind][chain]
+    best = min(cases, key=lambda c: abs(c[0]-d))
+    print(f"measured 2016-vs-504 Hz difference: {d:+.1f} dB")
+    for v, t in cases: print(f"   expected {v:+6.1f} dB  {t}")
+    print(f"nearest: {best[1]}  (off by {d-best[0]:+.1f} dB)")
+    if abs(d-best[0]) > 4: print("WARNING: more than 4 dB from every case - repeat the reading before changing anything")
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    if len(a) == 6 and a[0] == 'tx':
+        c5, s5, c20, s20 = map(float, a[2:])
+        b5, b20 = beta_from_ratio_db(s5-c5), beta_from_ratio_db(s20-c20)
+        d5, d20 = b5*504/1000, b20*2016/1000
+        print(f"504 Hz : sideband {s5-c5:+.1f} dB re carrier -> index {b5:.3f} -> deviation {d5:.3f} kHz")
+        print(f"2016 Hz: sideband {s20-c20:+.1f} dB re carrier -> index {b20:.3f} -> deviation {d20:.3f} kHz")
+        if b5 > 2.3 or b20 > 2.3: print("WARNING: index near the first carrier null; use a quieter tone file")
+        verdict('tx', a[1], 20*math.log10(d20/d5))
+    elif len(a) == 4 and a[0] == 'rx':
+        p5, p20 = float(a[2]), float(a[3])
+        verdict('rx', a[1], 20*math.log10(p20/p5))
+    else:
+        print(__doc__ if __doc__ else open(__file__).read().split('import')[0]); sys.exit(1)
