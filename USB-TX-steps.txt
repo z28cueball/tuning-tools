@@ -11,7 +11,7 @@ Files per node (back each up before the first edit; values are from the 2026-12-
   53.07 TX Claremont analog hub Pi  /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1002.conf  device [usb1002]  duplex=2  preemphasis not set (= no)  txmixaset=150 txmixbset=0  txdsplvl not set
   (preemphasis= is in simpleusb.conf; txmixaset=, txmixbset= and txdsplvl= are in the simpleusb_tune_<device>.conf. Both outputs carry voice: adjust the one wired to the radio.)
 
-How to play a tone file (all three nodes are duplex=2, so rpt localplay works and stays on the local transmitter. The tools and tones are in one git repository (public). On the node Pi: git clone <repo URL> (<repo URL> is a placeholder; the repository does not exist yet), which creates a folder named after the repository; <clone folder> below stands for the full path of that folder (e.g. /home/pi/<repository name> if it was cloned in /home/pi). Later updates: cd <clone folder> then git pull. The tones are in <clone folder>/tones/):
+How to play a tone file (all three nodes are duplex=2, so rpt localplay works and stays on the local transmitter. The tools and tones are in one git repository (public). On the node Pi: git clone https://github.com/z28cueball/tuning-tools.git, which creates a folder named after the repository; <clone folder> below stands for the full path of that folder (e.g. /home/pi/tuning-tools if it was cloned in /home/pi). Later updates: cd <clone folder> then git pull. The tones are in <clone folder>/tones/):
   asterisk -rx "rpt localplay <node> <clone folder>/tones/<file without .sln>"
 Playing keys the transmitter for the length of the file.
 

@@ -4,7 +4,7 @@ Applies to: 146.97 (node 597861), 224.06 (node 403981), 53.07 RX (node 1102) and
 Run after all TX work is finished. Reference: a 1004 Hz tone received at the node's target deviation = 9600 peak into HamVOIP.
 simpleusb deemphasis is -1.10 dB at 1004 Hz (-0.61 dB with plfilter=yes), so switching deemphasis= moves the 1004 Hz level by about 1 dB; that is why the two-tone check comes before the level step.
 Tools and tones are in the folders tools/ and tones/ next to this file.
-Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone <repo URL> (<repo URL> is a placeholder; the repository does not exist yet); update later with git pull in the clone folder.
+Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone https://github.com/z28cueball/tuning-tools.git; update later with git pull in the clone folder.
 
 Files per node (back each up before the first edit; values are from the 2026-12-06 config grab):
   146.97  Tunbridge Pi              /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb.conf      [usb]      deemphasis=yes  rxmixerset=500

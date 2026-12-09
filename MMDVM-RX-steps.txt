@@ -3,7 +3,7 @@ MMDVM RX - steps for the analog FM nodes on MMDVM boards (radio -> MMDVM board -
 Applies to: 446.325 (target 2.5 kHz narrow), 147.42, 444.0 and 145.13 (target 4.0 kHz wide/unknown)
 Run after all TX work is finished. Reference: a 1004 Hz tone received at the node's target deviation = 9600 peak into HamVOIP.
 Tools and tones are in the folders tools/ and tones/ next to this file.
-Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone <repo URL> (<repo URL> is a placeholder; the repository does not exist yet); update later with git pull in the clone folder.
+Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone https://github.com/z28cueball/tuning-tools.git; update later with git pull in the clone folder.
 
 MMDVM.ini per node (back up each file before the first edit) and the USRP port pair MMDVMHost <-> HamVOIP (LocalPort/GatewayPort):
   446.325  /home/pi/MMDVMHost/MMDVM.ini    USRP 34006/32006  (HamVOIP node 403983, Claremont analog hub Pi)

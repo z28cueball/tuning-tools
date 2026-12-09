@@ -1,5 +1,5 @@
 QUICK REFERENCE - one line per step; the full steps, commands and background are in the four step files (same numbering)
-Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone <repo URL> (<repo URL> is a placeholder; the repository does not exist yet); update later with git pull in the clone folder.
+Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone https://github.com/z28cueball/tuning-tools.git; update later with git pull in the clone folder.
 
 MMDVM TX (MMDVM-TX-steps.txt)
 1) set PreEmphasis=1 in MMDVM.ini [FM Network]; RFAudioBoost=1 and CTCSSLevel=0 in [FM]; leave TXLevel= and RXLevel= in [Modem]

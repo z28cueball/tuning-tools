@@ -13,7 +13,7 @@ What is in it
                         tones/steps-wide/ and tones/steps-narrow/ (stepped tones for hamvoip_step_tones.sh)
 
 Get it onto a Pi, and update it later
-  First time:   git clone <repo URL>        (<repo URL> is a placeholder; the repository does not exist yet)
+  First time:   git clone https://github.com/z28cueball/tuning-tools.git        (public repository)
   Later:        cd <clone folder>           (<clone folder> = the folder git clone created)
                 git pull
   The tools find the tones relative to their own location, so the clone can be anywhere and the tools can be run from any folder.
