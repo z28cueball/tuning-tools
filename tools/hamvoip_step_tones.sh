@@ -22,27 +22,32 @@
 # reports that it cannot open the file, check the read and execute permissions on the clone folder.
 
 TARGET="${TARGET:-wide}"                                  # wide (or unknown) = 4.0 kHz target; narrow = 2.5 kHz target (446.325)
-NODE=597862                                  # HamVOIP node that transmits (444.0 = 597862, 145.13 = 597860, 446.325 = 403983, 147.42 = 403984)
-METHOD=localplay                             # localplay for duplex=1 nodes (444.0, 145.13); playback for duplex=0 nodes (446.325, 147.42)
+NODE="${NODE:-597862}"                                  # HamVOIP node that transmits (444.0 = 597862, 145.13 = 597860, 446.325 = 403983, 147.42 = 403984)
+METHOD="${METHOD:-localplay}"                             # localplay for duplex=1 nodes (444.0, 145.13); playback for duplex=0 nodes (446.325, 147.42)
 DIR="${DIR:-}"                                         # folder with the step files; empty = tones/steps-$TARGET next to this script's tools folder
 NULL_AMP="${NULL_AMP:-}"                                    # peak of the single null tone; empty = 5795 for wide, 9271 for narrow
-INI_GAIN=0.538                               # TXAudioGain currently in MMDVM.ini [FM Network] (invented example value)
-PRE_GAIN=4.948                               # MMDVMHost pre-emphasis gain at 1004 Hz; use 1 if PreEmphasis=0
-PAUSE=3                                      # seconds of silence between tones
-FIRST=1                                      # first step number to play
-LAST=99                                      # last step number to play
+INI_GAIN="${INI_GAIN:-0.538}"                               # TXAudioGain currently in MMDVM.ini [FM Network] (invented example value)
+PRE_GAIN="${PRE_GAIN:-4.948}"                               # MMDVMHost pre-emphasis gain at 1004 Hz; use 1 if PreEmphasis=0
+PAUSE="${PAUSE:-3}"                                      # seconds of silence between tones
+FIRST="${FIRST:-1}"                                      # first step number to play
+LAST="${LAST:-99}"                                      # last step number to play
 
 # find this script's folder as an absolute path (cd + pwd, works without readlink)
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 
 # fill in DIR and NULL_AMP from TARGET when they were left empty (an environment variable or an edit above wins)
-[ -z "$DIR" ] && DIR=$(cd "$SCRIPT_DIR/../tones/steps-$TARGET" && pwd)
+if [ -z "$DIR" ]; then
+  DIR="$SCRIPT_DIR/../tones/steps-$TARGET"
+fi
 if [ -z "$NULL_AMP" ]; then
   if [ "$TARGET" = narrow ]; then NULL_AMP=9271; else NULL_AMP=5795; fi
 fi
 
-# make DIR absolute if it was given as a relative folder
-DIR=$(cd "$DIR" && pwd)
+# make DIR absolute (also resolves the ../ above); stop if the folder does not exist
+if ! DIR=$(cd "$DIR" 2>/dev/null && pwd); then
+  echo "step folder not found (DIR / TARGET): check DIR, or that tones/steps-$TARGET exists next to tools/"
+  exit 1
+fi
 
 # stop with a message if there are no step files in DIR
 if ! ls "$DIR"/step-*.sln > /dev/null 2>&1; then
