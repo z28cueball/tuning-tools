@@ -7,6 +7,8 @@ What is in it
   USB-TX-steps.txt      steps for the simpleusb (HamVOIP) analog FM nodes, transmit side
   USB-RX-steps.txt      steps for the simpleusb (HamVOIP) analog FM nodes, receive side
   mmdvm-tx-tables.pdf   table 1 = ExtAudioBoost from the FMTXLevel result, table 2 = starting TXAudioGain
+  diagrams/             eight audio-chain block diagrams (PDF): mmdvm-tx-chain, mmdvm-rx-chain, usb-tx-chain,
+                        usb-rx-chain, each as a simple overview and a -detailed version
   tools/                hamvoip_step_tones.sh, make_step_tones.py, make_ref_tone.py, two_tone_calc.py,
                         two_tone_read.py, usrp_level_stepper.py, usrp_pcap_level.py
   tones/                reference tones and two-tone files (1004 Hz, 5795 / 9271 / 9600 peak), plus
