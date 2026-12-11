@@ -1,39 +1,91 @@
 MMDVM RX - steps for the analog FM nodes on MMDVM boards (radio -> MMDVM board -> MMDVMHost -> HamVOIP)
 
-Applies to: 446.325 (target 2.5 kHz narrow), 147.42, 444.0 and 145.13 (target 4.0 kHz wide/unknown)
+Applies to: 446.325, 147.42, 444.0 and 145.13 - all four narrow, target 2.5 kHz (a wide node would use 4.0 kHz: see the parenthetical at the end of each node block).
 Run after all TX work is finished. Reference: a 1004 Hz tone received at the node's target deviation = 9600 peak into HamVOIP.
-Tools and tones are in the folders tools/ and tones/ next to this file.
-Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone https://github.com/z28cueball/tuning-tools.git; update later with git pull in the clone folder.
+Tools and tones are in the folders tools/ and tones/ next to this file. The tone source and its frequency-correction factors are in TONE-SOURCE.txt.
+Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone https://github.com/z28cueball/tuning-tools.git; update later with git pull in the clone folder (<clone folder> below).
 
-MMDVM.ini per node (back up each file before the first edit) and the USRP port pair MMDVMHost <-> HamVOIP (LocalPort/GatewayPort):
-  446.325  /home/pi/MMDVMHost/MMDVM.ini    USRP 34006/32006  (HamVOIP node 403983, Claremont analog hub Pi)
-  147.42   /home/pi/MMDVMHost/MMDVM.ini    USRP 34042/32042  (HamVOIP node 403984, Claremont 6m RX Pi)  RF audio passes only while CTCSS 97.4 Hz is decoded
-  444.0    /root/MMDVMHost/MMDVM.ini       USRP 34004/32004  (HamVOIP node 597862, Hartford Pi)         RF audio passes only while CTCSS 141.3 Hz is decoded
-  145.13   /home/pi/MMDVMHost/MMDVM.ini    USRP 34003/32003  (HamVOIP node 597860, Norwich Pi; MMDVMHost 45e651c, same FM values)
+Requirements before any receive calibration (every MMDVM node):
+  R1. MaxDevLevel=0 in MMDVM.ini [FM]. Any value above 0 turns on over-deviation blanking in the firmware: a sample above MaxDevLevel x 128 (of 32767; 90 = about 35 % of full scale)
+      is replaced by a 2 kHz bleep for 100 ms and then silence, and that also applies to the audio sent to HamVOIP (firmware 1a3b2ec FM.cpp, FMBlanking.cpp). Pre-emphasised voice peaks
+      trip it before a test tone does, so a tone reading can look fine while speech is chopped. The 2026-12-11 grab has MaxDevLevel=90 on 446.325, 147.42 and 444.0, and 0 on 145.13.
+  R2. Exactly one CTCSSLevel= line in [FM] (MMDVMHost keeps the last one it reads). The 2026-12-11 grab has two lines on 444.0 (7, then 0).
+      # List every CTCSSLevel and MaxDevLevel line in the file, with line numbers; expect one CTCSSLevel line and MaxDevLevel=0
+      grep -n -e '^CTCSSLevel' -e '^MaxDevLevel' <MMDVM.ini path from the list below>
+  R3. DeEmphasis=1 in [FM Network] (all four are 1 in the grab) and the TX calibration of MMDVM-TX-steps.txt finished.
 
-Prerequisites:
-- Known-source transmitter: STILL TO BE CHOSEN. It must transmit on the node's receive frequency with standard 750 us pre-emphasis whose own emphasis is known (a radio that passed the TX check, or a service monitor), at a known deviation, and carry the node's CTCSS: 97.4 Hz for 147.42 and 141.3 Hz for 444.0 (without it no RF audio reaches HamVOIP on those two).
-- Level to reach a known deviation: a service monitor reading, or the Bessel null with a 1004 Hz tone at 2.414 kHz deviation raised by 4.0/2.414 (+4.4 dB, wide) or 2.5/2.414 (+0.3 dB, narrow).
-- tcpdump and python3 on a Pi that carries the USRP link (either end works; for 145.13 and 444.0 the link is 127.0.0.1, which tcpdump -i any includes).
+MMDVM.ini per node (back up each file before the first edit), the USRP port pair MMDVMHost <-> HamVOIP (LocalPort/GatewayPort) and the grab values for the keys used here:
+  446.325  /home/pi/MMDVMHost/MMDVM.ini   USRP 34006/32006  HamVOIP node 403983 (Claremont analog hub Pi)  RX 441.325 MHz  RXAudioGain=1.0  RFAudioBoost=1  MaxDevLevel=90  AccessMode=0 (COS)  LinkMode=0
+  147.42   /home/pi/MMDVMHost/MMDVM.ini   USRP 34042/32042  HamVOIP node 403984 (Claremont 6m RX Pi)       RX 147.420 MHz  RXAudioGain=1.0  RFAudioBoost=1  MaxDevLevel=90  AccessMode=1 (CTCSS 97.4 Hz)  LinkMode=1  simplex
+  444.0    /root/MMDVMHost/MMDVM.ini      USRP 34004/32004  HamVOIP node 597862 (Hartford Pi)              RX 449.000 MHz  RXAudioGain=1.0  RFAudioBoost=3  MaxDevLevel=90  AccessMode=1 (CTCSS 141.3 Hz) LinkMode=1
+  145.13   /home/pi/MMDVMHost/MMDVM.ini   USRP 34003/32003  HamVOIP node 597860 (Norwich Pi)               RX 144.530 MHz  RXAudioGain=3.0  RFAudioBoost=0  MaxDevLevel=0   AccessMode=0 (COS)  LinkMode=1  (MMDVMHost 45e651c, same FM values)
+  With AccessMode=1 no RF audio reaches HamVOIP unless the source carries the node's CTCSS tone (147.42 97.4 Hz, 444.0 141.3 Hz).
 
-Background processes: tcpdump runs until you press Ctrl-C; nothing else here stays running. Each MMDVMHost restart briefly drops that node's USRP link.
+Tone source: use "the chosen tone source" (TONE-SOURCE.txt) on the node's input frequency. D below is the deviation of that tone in kHz, read by the meter on the source's own signal:
+  # Read the source's deviation D: meter on dongle 0 tuned to the node's receive frequency (<RX MHz> from the list above), tuner gain 30 dB, tone <tone Hz> (1004 if the source plays 1004 Hz)
+  python3 <clone folder>/tools/test_deviation_meter.py --device 0 --freq <RX MHz>M --gain 30 --tone <tone Hz>
 
-How to read the level going into HamVOIP (used in steps 4 and 6):
-  tcpdump -i any -w /tmp/usrp.pcap udp port <LocalPort> or udp port <GatewayPort>     (Ctrl-C to stop; ports from the list above)
-  python3 tools/usrp_pcap_level.py /tmp/usrp.pcap
-  Read the lines that end "-> :<GatewayPort>" (the direction into HamVOIP); the peak column is the linear int16 peak per second.
+How to read the level going into HamVOIP (the reading R used below):
+  # Capture the USRP link; <LocalPort> and <GatewayPort> are the two ports of the node's pair from the list above; Ctrl-C stops it
+  tcpdump -i any -w /tmp/usrp.pcap udp port <LocalPort> or udp port <GatewayPort>
 
-Steps (repeat for each node):
-1 - Use the baseline values to set DeEmphasis=1 and RXAudioGain=1.0 (starting value) in MMDVM.ini [FM Network] and MaxDevLevel=0 in [FM], leaving RXLevel= in [Modem] and the board's Coarse RX level and Fine-tune RX level pots unchanged (145.13 is currently DeEmphasis=0 and RXAudioGain=3.0; step 5 confirms or reverses DeEmphasis)
-2 - Use your usual MMDVMHost restart so the new values take effect
-3 - Use the known-source transmitter (with the node's CTCSS where needed) to send tones/two-tone-alt-504-2016-1600.sln, or 504 Hz then 2016 Hz tones from a service monitor, at a normal level (the 504 Hz tone around 0.3-0.6 kHz deviation)
-4 - Use tcpdump and tools/usrp_pcap_level.py (see above) to read the peak of the 504 Hz tone and of the 2016 Hz tone going into HamVOIP
-5 - Use python3 tools/two_tone_read.py rx mmdvm <504 peak> <2016 peak> to check DeEmphasis= in [FM Network]: expected 2016-vs-504 is -2.0 dB (DeEmphasis=1 is right); about -13.4 dB means the radio output is already de-emphasized, so set DeEmphasis=0; about +11.4 dB means de-emphasis is not active, so check the DeEmphasis= line (if the source is flat instead of pre-emphasized, every expectation shifts by -11.4 dB; the tool does not do that shift)
-6 - Use the known-source transmitter sending a 1004 Hz tone at the node's target deviation (4.0 kHz; 446.325 2.5 kHz, with the node's CTCSS where needed), tcpdump and tools/usrp_pcap_level.py to read the 1004 Hz peak going into HamVOIP, and the board's RX CLIP LED to confirm the receiver audio is not clipping (a pot change would be on site only)
-7 - Use that 1004 Hz peak to set RXAudioGain= in MMDVM.ini [FM Network] from the formula new RXAudioGain = old RXAudioGain x 9600 / measured peak, restart MMDVMHost and re-read until the peak is 9600 (use the tone-amp column if noise makes the peak column read higher)
-8 - Use the SDR on 446.325's own repeat output (446.325 only; known source sending 1004 Hz at 2.5 kHz) to decide RFAudioBoost= in MMDVM.ini [FM] (whole numbers only, currently 1): the goal is repeated deviation = received deviation; if no whole number gets there, record both readings and leave RFAudioBoost=1 (the remaining control is the board RX pot, on site only)
-9 - Use the final values in MMDVM.ini to record DeEmphasis=, RXAudioGain=, MaxDevLevel= (and RFAudioBoost= on 446.325) for the node
+  # Print level per second for the tone; the line ending "-> :<GatewayPort>" is the direction INTO HamVOIP; read its tone-amp column
+  python3 <clone folder>/tools/usrp_pcap_level.py --tone <tone Hz> /tmp/usrp.pcap
+  Leave out --tone for a single clean 1004 Hz tone (it then finds the tone itself); for any other tone, or for two tones, give --tone (up to the tones you are reading).
+  Background processes: tcpdump runs until you press Ctrl-C; nothing else stays running. Each MMDVMHost restart briefly drops that node's USRP link.
+
+Calculation (same for all four nodes):
+  T = 9600 x D / 2.5 x factor      (T = the tone-amp that means "correct"; factor from TONE-SOURCE.txt: 1.000 for 1004 Hz, 1.004 for 1000 Hz, 0.495 for 1750 Hz)
+  new RXAudioGain = old RXAudioGain x T / R
+  Example: D = 2.0 kHz at 1004 Hz gives T = 9600 x 2.0 / 2.5 = 7680. If R = 6900 at RXAudioGain 1.0, the new value is 1.0 x 7680 / 6900 = 1.113. Restart MMDVMHost and repeat until R is within 1 % of T.
+  (If a node were wide: divide by 4.0 instead of 2.5, so D = 2.0 kHz gives T = 4800.)
+
+Steps for every node (the node blocks below fill in the values):
+1 - Check R1-R3 above; set RXAudioGain=1.0 as the starting value in [FM Network] if it is not already (145.13 is 3.0 in the grab) and restart MMDVMHost
+2 - Emphasis check (optional, only if the chosen tone source can play the two tones): send tones/two-tone-504Hz-1600.sln and tones/two-tone-2016Hz-1600.sln on the node's input, read the source's deviation at each with the meter (D504, D2016) and the level into HamVOIP at each with usrp_pcap_level.py --tone 504 --tone 2016 (P504, P2016), then:
+      # Verdict for DeEmphasis=1; it names the case that fits: "DeEmphasis=1 is RIGHT", "double de-emphasis: set DeEmphasis=0" or "none: check the ini line"
+      python3 <clone folder>/tools/two_tone_read.py rx-dev mmdvm <P504> <P2016> <D504 kHz> <D2016 kHz>
+    If the source is a normal pre-emphasised radio sending equal-level tones, this also works without the meter readings: python3 <clone folder>/tools/two_tone_read.py rx mmdvm <P504> <P2016> (expected -2.0 dB). Skip step 2 if the source cannot play two tones; DeEmphasis=1 stays as set.
+3 - Send the single steady tone; read D with the meter, then R with tcpdump and usrp_pcap_level.py; read D again afterwards (the two D values must agree within 1 %; use the average)
+4 - Set RXAudioGain= in MMDVM.ini [FM Network] to the new value from the calculation, restart MMDVMHost, repeat step 3 until R is within 1 % of T
+5 - Watch the board's RX CLIP LED while the source is at its highest level; it must not light (a pot change would be on site only)
+6 - Record RXAudioGain=, DeEmphasis=, MaxDevLevel= (and RFAudioBoost= on 446.325)
+
+NODE 446.325 (MMDVM, local repeat in the firmware, LinkMode=0)
+  Source: 441.325 MHz; no CTCSS is required by the node (AccessMode=0 is carrier access; the radio's own programming may need a tone, not visible in the configs).
+  a) R1/R2 as above (MaxDevLevel 90 -> 0 in the grab).
+  b) Capture on the 446.325 Pi or the analog hub Pi with ports 34006 and 32006; the reading R is the line ending "-> :32006". Calculate with target 2.5 kHz: T = 9600 x D / 2.5 x factor. Set RXAudioGain= (grab: 1.0).
+  c) Local repeat: with the meter on 446.325 MHz (the node's transmit frequency) read the deviation O of the repeated tone while the source sends D (use the same tone). At RFAudioBoost=1 the repeat is O/D. Choose the whole number RFAudioBoost= in [FM] that makes boost x (O/D) closest to 1.00 (the repeated deviation scales linearly with RFAudioBoost until it clips); if no whole number gets within 20 %, record D, O and the boost and leave RFAudioBoost=1 (the remaining control is the board RX pot, on site only). RFAudioBoost acts only on this node.
+     Tone factor for the local repeat is 1.00 [inference: the firmware repeat path has no de-/pre-emphasis; its 300-2700 Hz bandpass is flat at 1004 and 1750 Hz].
+  (If wide: the target in b) is 4.0 kHz; c) does not change.)
+
+NODE 147.42 (MMDVM, simplex, receive into the network only, AccessMode=1)
+  Source: 147.420 MHz with CTCSS 97.4 Hz (without it no RF audio reaches HamVOIP). There is no repeat output to measure.
+  a) R1/R2 as above (MaxDevLevel 90 -> 0 in the grab).
+  b) Capture with ports 34042 and 32042 on the 147.42 Pi or the Claremont 6m RX Pi; R is the line ending "-> :32042". T = 9600 x D / 2.5 x factor. Set RXAudioGain= (grab: 1.0).
+  c) The source is on the node's own transmit frequency: do not key the node (no HamVOIP playback) while you read the source.
+  (If wide: the target in b) is 4.0 kHz.)
+
+NODE 444.0 (MMDVM, the Kenwood TKR-850 repeats internally, AccessMode=1)
+  Source: 449.000 MHz with CTCSS 141.3 Hz. The on-air repeat is the radio's own and is not used to set anything here.
+  a) R1/R2 as above: remove the second CTCSSLevel line (grab: 7 and 0) and set MaxDevLevel=0 (grab: 90). RFAudioBoost=3 has no effect in LinkMode=1; leave it.
+  b) Capture on the Hartford Pi with ports 34004 and 32004; R is the line ending "-> :32004". T = 9600 x D / 2.5 x factor. Set RXAudioGain= (grab: 1.0).
+  (If wide: the target in b) is 4.0 kHz.)
+
+NODE 145.13 (MMDVM, the Kenwood TKR-751 repeats internally, AccessMode=0)
+  Source: 144.530 MHz with the CTCSS the Kenwood is programmed to decode (not in the configs; remote receiver 1301 uses 110.9 Hz on this frequency). The remote receivers 1301 and 1302 hear the same frequency, so isolate the main receiver first:
+      # Drop the permanent monitor links to the two remote receivers on the Norwich Pi so only the main receiver is measured
+      asterisk -rx "rpt fun 597860 *711301"
+      asterisk -rx "rpt fun 597860 *711302"
+
+      # Restore them afterwards (this is what the node's startup_macro does)
+      asterisk -rx "rpt fun 597860 *721301"
+      asterisk -rx "rpt fun 597860 *721302"
+  a) R1/R2 as above (MaxDevLevel is already 0). DeEmphasis=1 in the grab; the old 0 / 0 and RXAudioGain 3.0 were a pair that compensated each other. With DeEmphasis=1 the de-emphasis filter passes 1004 Hz at 0.494x (-6.1 dB, from the FMControl.cpp filter coefficients), so at the grab's RXAudioGain=3.0 the level into HamVOIP is about half of what it was on 2026-12-06 with DeEmphasis=0 [inference: the old 0 / 0 and 3.0 compensated each other]. Start from RXAudioGain=1.0.
+  b) Capture on the Norwich Pi with ports 34003 and 32003 (127.0.0.1); R is the line ending "-> :32003". T = 9600 x D / 2.5 x factor. Set RXAudioGain= (grab: 3.0 -> start 1.0).
+  c) The on-air output on 145.13 is the radio repeating; it is not used here. The remote receivers 1301 and 1302 are calibrated in USB-RX-steps.txt, one at a time.
+  (If wide: the target in b) is 4.0 kHz.)
 
 Notes:
-- 145.13: the radio repeats internally and its remote receivers 1301 and 1302 are calibrated in the USB RX file, not here.
-- A node whose receiver cannot take wide deviation is redone with a 2.5 kHz known source; 9600 peak still equals the target deviation.
+- A node whose receiver cannot take the deviation of the source is calibrated with a smaller D; the calculation scales with D. Only the receiver's CLIP LED limits how large D can be.
+- usrp_pcap_level.py reads one tone per column. Before it had the --tone option it could not read a DTMF digit or two tones; with --tone it can, but DTMF gives no advantage (TONE-SOURCE.txt).

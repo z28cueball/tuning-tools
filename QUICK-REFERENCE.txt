@@ -1,52 +1,48 @@
-QUICK REFERENCE - one line per step; the full steps, commands and background are in the four step files (same numbering)
+QUICK REFERENCE - one line per step; the full steps, commands and background are in the four step files (same numbering) and TONE-SOURCE.txt
 Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone https://github.com/z28cueball/tuning-tools.git; update later with git pull in the clone folder.
+Widths: narrow 2.5 kHz = 446.325, 147.42, 444.0, 145.13, 1301, 1302. Wide 4.0 kHz = 146.97, 224.06, 53.07 (TX 403982 and RX 1102).
+Meter: python3 tools/test_deviation_meter.py --device 0 --freq <MHz>M --gain 30. A 1004 Hz tone at the carrier null reads 2.414 kHz; tones/ref-level-1004Hz-9600.sln reads the target (2.500 narrow, 4.000 wide).
 
 MMDVM TX (MMDVM-TX-steps.txt)
-1) set PreEmphasis=1 in MMDVM.ini [FM Network]; RFAudioBoost=1 and CTCSSLevel=0 in [FM]; leave TXLevel= and RXLevel= in [Modem]
-2) add FMTXLevel= in [Modem] below TXLevel=, placeholder per node (446.325 62, 147.42 50, 444.0 71, 145.13 already 90), replaced in step 4
-3) use MMDVMCal to select the 4.0 kHz step (446.325: the 2.5 kHz step)
-4) use MMDVMCal and the SDR carrier null, and enter the TX Level % at the null in FMTXLevel= in [Modem]
+1) set PreEmphasis=1 in MMDVM.ini [FM Network]; RFAudioBoost=1 and exactly one CTCSSLevel=0 line in [FM]; leave TXLevel= and RXLevel= in [Modem]
+2) have an FMTXLevel= line in [Modem] below TXLevel= (there on all four nodes now)
+3) use MMDVMCal to select the 2.5 kHz step (wide node: the 4.0 kHz step)
+4) use MMDVMCal and the SDR carrier null (the meter reads 0.00 dB there), and enter the TX Level % at the null in FMTXLevel= in [Modem]
 5) use table 1 (mmdvm-tx-tables.pdf), and enter the result in ExtAudioBoost= in [FM]
 6) use table 2 (mmdvm-tx-tables.pdf), and enter the result in TXAudioGain= in [FM Network]
 7) restart MMDVMHost
-8) play tones/two-tone-alt-504-2016-1600.sln into the node while watching the SDR
-9) read the 504 Hz and 2016 Hz carrier and sideband levels in dB from the SDR
-10) use tools/two_tone_read.py with those four readings to check PreEmphasis= in [FM Network]
-11) use the two_tone_read.py verdict: if the radio pre-emphasizes, set PreEmphasis=0 in [FM Network] and TXAudioGain= (step 6 value x 4.948) in [FM Network]
-12a) use tools/hamvoip_step_tones.sh to play the stepped tones (tones/steps-wide/, 446.325: tones/steps-narrow/)
-12b) use the SDR carrier null to find the step where the carrier is lowest
-12c) enter the equivalent TXAudioGain the script printed for that step in TXAudioGain= in [FM Network], then restart MMDVMHost
-12d) use tones/ref-wide-1004Hz-5795.sln (446.325: tones/ref-narrow-1004Hz-9271.sln) and the SDR carrier null to confirm TXAudioGain=
-12 alt) flat option: do 12a-12c with PreEmphasis=0, then set PreEmphasis=1 and enter trimmed TXAudioGain / 4.948 in TXAudioGain= in [FM Network]
-13) use tones/ref-level-1004Hz-9600.sln and the SDR, and enter (S x D_ctcss / D_target) / 13 / 2.55 in CTCSSLevel= in [FM] (S = 1596.8 wide, 1530.3 narrow)
+8) play tones/two-tone-504Hz-1600.sln then tones/two-tone-2016Hz-1600.sln into the node and read each with the meter (--tone 504, --tone 2016)
+9) run tools/two_tone_read.py tx-dev mmdvm <504 dev kHz> <2016 dev kHz> to check PreEmphasis= in [FM Network]
+10) use the verdict: if the radio pre-emphasizes, set PreEmphasis=0 and TXAudioGain= (step 6 value x 4.948); restart MMDVMHost
+11) trim TXAudioGain= until tones/ref-narrow-1004Hz-9271.sln reads 2.414 kHz on the meter: ladder (tools/hamvoip_step_tones.sh with tones/steps-narrow/, enter the equivalent TXAudioGain printed for the 2.414 step), or old x 2.414 / reading, or tools/usrp_level_stepper.py
+12) confirm: ref-narrow file 2.414 kHz and tones/ref-level-1004Hz-9600.sln 2.500 kHz (wide node: ref-wide file and 4.000 kHz)
+13) set CTCSSLevel= in [FM] (one line; 7 on all four nodes); read the meter's PL column with the 9600 file; new = old x wanted / read
 14) record FMTXLevel=, ExtAudioBoost=, TXAudioGain=, PreEmphasis=, CTCSSLevel= from MMDVM.ini
 
 MMDVM RX (MMDVM-RX-steps.txt)
-1) set DeEmphasis=1 and RXAudioGain=1.0 in MMDVM.ini [FM Network]; MaxDevLevel=0 in [FM]
-2) restart MMDVMHost
-3) send tones/two-tone-alt-504-2016-1600.sln from the known-source transmitter (with the node's CTCSS where needed)
-4) use tcpdump and tools/usrp_pcap_level.py to read the 504 Hz and 2016 Hz peaks
-5) use tools/two_tone_read.py rx mmdvm with those two peaks to check DeEmphasis= in [FM Network]
-6) send a 1004 Hz tone at the node's target deviation and use tcpdump and tools/usrp_pcap_level.py to read its peak
-7) enter old RXAudioGain x 9600 / measured peak in RXAudioGain= in [FM Network], restart MMDVMHost, and repeat until the peak reads 9600
-8) 446.325 only: use the SDR on its repeat output to choose RFAudioBoost= in [FM] (whole numbers; leave 1 if none fits)
-9) record DeEmphasis=, RXAudioGain=, MaxDevLevel= (and RFAudioBoost= on 446.325) from MMDVM.ini
+R) requirements first: MaxDevLevel=0 in [FM] on every MMDVM node, exactly one CTCSSLevel= line, DeEmphasis=1 in [FM Network]
+1) set RXAudioGain=1.0 in MMDVM.ini [FM Network]; restart MMDVMHost
+2) optional two-tone check: tools/two_tone_read.py rx-dev mmdvm <P504> <P2016> <D504> <D2016> (peaks from tools/usrp_pcap_level.py --tone 504 --tone 2016)
+3) send the chosen tone source on the node's input frequency (with its CTCSS: 147.42 97.4, 444.0 141.3); read D with the meter and R with tcpdump + tools/usrp_pcap_level.py --tone <Hz>
+4) T = 9600 x D / 2.5 x factor (factor: 1004 Hz 1.000, 1000 Hz 1.004, 1750 Hz 0.495); new RXAudioGain = old x T / R; restart MMDVMHost; repeat until R is within 1 % of T
+5) watch the board's CLIP LED at the highest source level
+6) record RXAudioGain=, DeEmphasis=, MaxDevLevel= (and RFAudioBoost= on 446.325)
+7) 446.325 only: meter on 446.325 MHz reads the repeat O; choose the whole-number RFAudioBoost= in [FM] that makes boost x O/D closest to 1.00
+8) 145.13 only: first drop the monitor links to 1301 and 1302 (rpt fun 597860 *711301 and *711302), restore afterwards (*721301, *721302)
 
 USB TX (USB-TX-steps.txt)
-1) set txdsplvl=999 in simpleusb_tune_<device>.conf
-2) play tones/two-tone-alt-504-2016-1600.sln into the node
-3) read the 504 Hz and 2016 Hz carrier and one sideband for each tone on the SDR
-4) use tools/two_tone_read.py tx usb-pre-yes (or usb-pre-no) with those four readings to check preemphasis= in simpleusb.conf
-5) use the two_tone_read.py verdict to set preemphasis= in simpleusb.conf (yes or no), then reload
-6) use tones/ref-wide-1004Hz-5795.sln and the SDR carrier null, and tune txmixaset= (or txmixbset=) in simpleusb-tune-menu, then save
-7) only if the mixer steps are too coarse: use the same null to trim txdsplvl= downward from 999 in simpleusb_tune_<device>.conf
-8) check txdsplvl= is still in simpleusb_tune_<device>.conf after the save, and record preemphasis=, txmixaset=, txmixbset=, txdsplvl=
+1) txdsplvl= is an explicit line in simpleusb_tune_<device>.conf (146.97 999, 224.06 730, 53.07 TX 968)
+2) play tones/two-tone-504Hz-1600.sln and tones/two-tone-2016Hz-1600.sln; read each with the meter (--tone 504, --tone 2016)
+3) run tools/two_tone_read.py tx-dev usb-pre-yes (or usb-pre-no) <504 dev kHz> <2016 dev kHz>; set preemphasis= in simpleusb.conf from the verdict, reload
+4) play tones/ref-wide-1004Hz-5795.sln: set txmixaset= (or txmixbset=) in simpleusb-tune-menu until the meter reads a little above 2.414 kHz, save, then new txdsplvl = old x 2.414 / reading until it reads 2.414 kHz
+5) confirm tones/ref-level-1004Hz-9600.sln reads 4.000 kHz (146.97 accepted at 3.43 kHz = 0.857 x); record both readings
+6) check txdsplvl= is still in simpleusb_tune_<device>.conf after the save; record preemphasis=, txmixaset=, txmixbset=, txdsplvl=
 
 USB RX (USB-RX-steps.txt)
-1) send tones/two-tone-alt-504-2016-1600.sln from the known-source transmitter (with CTCSS where needed)
-2) use the simpleusb-tune-menu RX voice display to read the 504 Hz and 2016 Hz peaks (column x 16384 / 75)
-3) use tools/two_tone_read.py rx usb-de-yes (or usb-de-no) with those two peaks to check deemphasis= in simpleusb.conf
-4) use the two_tone_read.py verdict to set deemphasis= in simpleusb.conf (yes or no), then reload
-5) send a 1004 Hz tone at the node's target deviation and read its peak on the simpleusb-tune-menu RX voice display
-6) tune rxmixerset= (0-999) in simpleusb-tune-menu until the display reads a 9600 peak (about column 44), then save
+1) optional emphasis check: ratio O / D at 504 Hz and at 2016 Hz must agree within 10 % (else check deemphasis=)
+2) 146.97, 224.06, 53.07: meter on the receiver's input frequency reads D (chosen tone source), then on the node's output frequency reads O, then D again
+3) target ratio g = the node's transmit factor f_tx: 146.97 0.86, 224.06 0.99, 53.07 = its 9600-file reading / 4.0 (1.00 if 4.000)
+4) tune rxmixerset= (0-999) in simpleusb-tune-menu until O / D = g within 2 %, then save
+5) 1301 and 1302 (narrow): source on 144.530 with its PL, one receiver at a time; capture on the Norwich Pi (tcpdump udp port 34003 or 32003); read the "-> :34003" tone-amp R with tools/usrp_pcap_level.py --tone <Hz>
+6) T = 9600 x D / 2.5 x factor; tune rxmixerset= in simpleusb-tune-menu (usb1301, usb1302) until R is within 2 % of T, then save
 7) record deemphasis= and rxmixerset= from simpleusb_tune_<device>.conf

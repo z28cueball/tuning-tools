@@ -1,34 +1,44 @@
 USB TX - steps for the simpleusb (HamVOIP) analog FM nodes (HamVOIP -> CM108 USB interface -> radio)
 
-Applies to: 146.97 (node 597861), 224.06 (node 403981) and 53.07 TX (node 403982), all target 4.0 kHz wide/unknown
-Order: these three first, 145.13 (see MMDVM TX file) LAST of all TX nodes
+Applies to: 146.97 (node 597861), 224.06 (node 403981) and 53.07 TX (node 403982) - all three wide, target 4.0 kHz (if a node were narrow: 2.5 kHz, see the note at the end).
+Order: these three first, then the MMDVM nodes end with 145.13 (MMDVM-TX-steps.txt). Done with the deviation meter; the carrier null is no longer used on these nodes because the radios add CTCSS (PL) that cannot be switched off remotely.
 Reference: a 1004 Hz tone at 9600 peak in HamVOIP = the node's target deviation. simpleusb preemphasis is +0.08 dB at 1004 Hz, so the preemphasis= setting does not move the 1004 Hz level.
-Tools and tones are in the folders tools/ and tones/ next to this file.
+The meter: tools/test_deviation_meter.py reads the transmitted deviation of the tone and ignores PL. A 1004 Hz tone at the carrier null is 2.404826 x 1004 Hz = 2.414 kHz, so tones/ref-wide-1004Hz-5795.sln must read 2.414 kHz and tones/ref-level-1004Hz-9600.sln must read 4.000 kHz. Tools and tones are in the folders tools/ and tones/ next to this file.
 
-Files per node (back each up before the first edit; values are from the 2026-12-06 config grab):
-  146.97   Tunbridge Pi          /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb.conf         device [usb]      duplex=2  preemphasis=yes  txmixaset=500 txmixbset=500 txdsplvl=999
-  224.06   Claremont analog hub Pi  /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1001.conf  device [usb1001]  duplex=2  preemphasis=no   txmixaset=18  txmixbset=0   txdsplvl not set
-  53.07 TX Claremont analog hub Pi  /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1002.conf  device [usb1002]  duplex=2  preemphasis not set (= no)  txmixaset=150 txmixbset=0  txdsplvl not set
-  (preemphasis= is in simpleusb.conf; txmixaset=, txmixbset= and txdsplvl= are in the simpleusb_tune_<device>.conf. Both outputs carry voice: adjust the one wired to the radio.)
+Files per node and the values in the 2026-12-11 15:51 config grab (preemphasis= is in simpleusb.conf; txmixaset=, txmixbset= and txdsplvl= are in the simpleusb_tune_<device>.conf; both outputs carry voice: adjust the one wired to the radio):
+  146.97   Tunbridge Pi              /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb.conf         device [usb]      duplex=2  preemphasis=yes  deemphasis=yes  txmixaset=999 txmixbset=0 txdsplvl=999
+  224.06   Claremont analog hub Pi   /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1001.conf      device [usb1001]  duplex=2  preemphasis=no   deemphasis=no   txmixaset=8   txmixbset=0 txdsplvl=730
+  53.07 TX Claremont analog hub Pi   /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1002.conf      device [usb1002]  duplex=2  preemphasis not set (= no)             txmixaset=256 txmixbset=0 txdsplvl=968
+  Results recorded so far (2026-12-11): 146.97 is final at 999/999: tones/ref-wide-1004Hz-5795.sln reads 2.07 kHz and the 9600 file 3.43 kHz, which is 0.857 x the target (-1.34 dB) at every level, so the node is out of gain range, not limiting; it stays like that until a site visit.
+  224.06: the wide reference file reads 2.408 kHz and the 9600 file 3.97 kHz (0.9925 x the target), with no limiting. 53.07 TX: no reading is recorded in the repository; record the two readings when you do step 5.
+  Notes on the 2026-12-11 files: the 146.97 file was edited by hand: its rxmixerset= line is commented out (so the code default 500 is in effect), and it has txdsplvl twice (810, then 999; the later line should win [inference: values are read in file order]) - remove the first one. usb1002's file has Windows line endings (harmless [inference from the Asterisk config reader]).
+  The hub Pi, the Hartford Pi and the Norwich Pi each also have a simpleusb_tune_usb.conf with the code defaults 500 / 500 / 500. On the hub and Hartford Pis simpleusb.conf defines no [usb] device, so those files are unused; the Norwich Pi does define [usb] but node 597860 uses USRP, so nothing uses it there either.
 
 How to play a tone file (all three nodes are duplex=2, so rpt localplay works and stays on the local transmitter. The tools and tones are in one git repository (public). On the node Pi: git clone https://github.com/z28cueball/tuning-tools.git, which creates a folder named after the repository; <clone folder> below stands for the full path of that folder (e.g. /home/pi/tuning-tools if it was cloned in /home/pi). Later updates: cd <clone folder> then git pull. The tones are in <clone folder>/tones/):
   asterisk -rx "rpt localplay <node> <clone folder>/tones/<file without .sln>"
-Playing keys the transmitter for the length of the file.
+Playing keys the transmitter for the length of the file (the reference files are 30 s; the two-tone single-tone files 20 s).
 
-CTCSS: the radios encode CTCSS themselves; it cannot be switched off remotely. It does not change the two-tone reading; for the null the carrier line just starts lower (about -16 dB for a 0.6 kHz CTCSS), so use an SDR FFT resolution well under the CTCSS frequency.
+# Start the meter on dongle 0 at the node's transmit frequency (<TX MHz> = 146.97, 224.06 or 53.07), tuner gain 30 dB; Ctrl-C stops it
+python3 <clone folder>/tools/test_deviation_meter.py --device 0 --freq <TX MHz>M --gain 30
 
-Background processes: none. Editing a .conf file needs your usual asterisk reload or restart, which drops that Pi's links for a moment; changes made in simpleusb-tune-menu apply live.
+CTCSS: the radios encode CTCSS themselves; it cannot be switched off remotely. The meter finds the PL and reads the tone through it, so it does not matter for these steps.
+
+Background processes: none. The meter runs until Ctrl-C and stops its own rtl_fm. Editing a .conf file needs your usual asterisk reload or restart, which drops that Pi's links for a moment; changes made in simpleusb-tune-menu apply live.
 
 Steps (repeat for each node):
-1 - Use the baseline value to set txdsplvl=999 (unity) in the node's simpleusb_tune_<device>.conf (146.97 already has it; add it on 224.06 and 53.07 TX), leaving plfilter=, rxboost= and tx_audio_level_method= as they are
-2 - Use the node's injection command (rpt localplay) to play tones/two-tone-alt-504-2016-1600.sln (or tones/two-tone-504Hz-1600.sln then tones/two-tone-2016Hz-1600.sln) while watching the SDR
-3 - Use the SDR spectrum to read, in dB, the carrier line height and the height of ONE first sideband (504 Hz or 2016 Hz from the carrier) for the 504 Hz tone and for the 2016 Hz tone
-4 - Use python3 tools/two_tone_read.py tx usb-pre-yes (or usb-pre-no, matching the node's current preemphasis=) <504 carrier dB> <504 sideband dB> <2016 carrier dB> <2016 sideband dB> to check preemphasis= in simpleusb.conf: expected 2016-vs-504 rise is +10.7 dB with preemphasis=yes, or +10.9 dB with preemphasis=no when the radio's mic path pre-emphasizes
-5 - Use the two_tone_read.py verdict to set preemphasis= in simpleusb.conf: with preemphasis=yes, about +22.1 dB means the radio also pre-emphasizes, so set preemphasis=no; with preemphasis=no, about -0.4 dB means nothing pre-emphasizes, so set preemphasis=yes; a result at the expected value means leave it; then reload and, if it changed, repeat steps 2-4 once to confirm
-6 - Use the SDR carrier null to set txmixaset= (or txmixbset=, whichever output is wired to the radio) from tones/ref-wide-1004Hz-5795.sln played with the injection command, changing it in simpleusb-tune-menu (0-999, starting from the node's current value) until the carrier nulls, then save in the tune menu; at the null, 9600 peak = 4.0 kHz
-7 - Use the same null to trim txdsplvl= (linear, voltage = txdsplvl/999, so 999 = unity) downward from 999 only if the mixer steps are too coarse to reach the null (224.06 at txmixaset=18 is at the coarse bottom of the mixer curve, about 1.9 dB per step)
-8 - Use the saved simpleusb_tune_<device>.conf to confirm txdsplvl=999 (or your trimmed value) is still in the file after the tune menu's save (the 2015 HamVOIP source's save writes only rxmixerset, txmixaset and txmixbset), then record preemphasis=, txmixaset=, txmixbset= and txdsplvl= for the node
+1 - Make sure txdsplvl= is an explicit line in the node's simpleusb_tune_<device>.conf (it is, on all three nodes), leaving plfilter=, rxboost= and tx_audio_level_method= as they are
+2 - Emphasis check: play tones/two-tone-504Hz-1600.sln and read its deviation with the meter (--tone 504), then tones/two-tone-2016Hz-1600.sln (--tone 2016), then run the verdict (expected 2016-vs-504 rise +10.7 dB with preemphasis=yes, or +10.9 dB with preemphasis=no when the radio's mic path pre-emphasizes):
+      # <chain> = usb-pre-yes or usb-pre-no, matching the node's current preemphasis=; the two deviations are the meter readings in kHz
+      python3 <clone folder>/tools/two_tone_read.py tx-dev <chain> <504 dev kHz> <2016 dev kHz>
+3 - Use the verdict to set preemphasis= in /etc/asterisk/simpleusb.conf: with preemphasis=yes, about +22.1 dB means the radio also pre-emphasizes, so set preemphasis=no; with preemphasis=no, about -0.4 dB means nothing pre-emphasizes, so set preemphasis=yes; a result at the expected value means leave it; then reload and, if it changed, repeat steps 1-2 once. (146.97 was checked on 2026-12-11: preemphasis=yes is right. 224.06 and 53.07 are not verified.)
+4 - Set the level with the reference file: play tones/ref-wide-1004Hz-5795.sln. In simpleusb-tune-menu change txmixaset= (or txmixbset=, the output wired to the radio; 0-999, from the node's current value) until the meter reads a little ABOVE 2.414 kHz (within 10 %), then save in the tune menu. Then trim down with txdsplvl=: the digital level can only cut, and it is linear (voltage = txdsplvl/999, 999 = unity):
+      new txdsplvl = old txdsplvl x 2.414 / meter reading
+    Edit it in simpleusb_tune_<device>.conf, reload, and read again; repeat until the meter reads 2.414 kHz (0.00 dB) within 1 %. If the mixer step alone lands within 1 %, leave txdsplvl=999.
+5 - Confirm with tones/ref-level-1004Hz-9600.sln: the meter must read 4.000 kHz within 2 %. Record both readings.
+      - If the reference file is right but the 9600 file reads well below 4.0 (more than about 3 % lower than 1.656 x the reference reading), the radio or interface is limiting: do not raise the level; treat the node as narrow (note at the end).
+      - If every reading is low by the same fraction and txmixaset= is already at 999 with txdsplvl=999, the chain is out of gain range (146.97: 0.857 x); accept it, record the ratio, and use that ratio as the RX target (USB-RX-steps.txt).
+6 - After the save in the tune menu, check txdsplvl= is still in /etc/asterisk/simpleusb_tune_<device>.conf (the 2015 HamVOIP source's save writes only rxmixerset, txmixaset and txmixbset; the 2026-10-20 1102 file has txdsplvl in the position a save writes it, which suggests the 2022 build keeps it [inference], so keep the check), then record preemphasis=, txmixaset=, txmixbset= and txdsplvl= for the node
 
 Notes:
-- A node whose receiver cannot take wide deviation is redone with tones/ref-narrow-1004Hz-9271.sln for a 2.5 kHz target.
+- If a node were narrow (2.5 kHz target) instead: step 4 plays tones/ref-narrow-1004Hz-9271.sln and still aims for 2.414 kHz (that file is the same null at the narrow reference), and step 5 expects the 9600 file to read 2.500 kHz.
 - Board and radio settings are not touched.

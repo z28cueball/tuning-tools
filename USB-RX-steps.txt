@@ -1,37 +1,83 @@
 USB RX - steps for the simpleusb (HamVOIP) analog FM receivers (radio -> CM108 USB interface -> HamVOIP)
 
-Applies to: 146.97 (node 597861), 224.06 (node 403981), 53.07 RX (node 1102) and 145.13's remote receivers 1301 and 1302; all target 4.0 kHz wide/unknown
-Run after all TX work is finished. Reference: a 1004 Hz tone received at the node's target deviation = 9600 peak into HamVOIP.
-simpleusb deemphasis is -1.10 dB at 1004 Hz (-0.61 dB with plfilter=yes), so switching deemphasis= moves the 1004 Hz level by about 1 dB; that is why the two-tone check comes before the level step.
-Tools and tones are in the folders tools/ and tones/ next to this file.
-Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone https://github.com/z28cueball/tuning-tools.git; update later with git pull in the clone folder.
+Applies to: 146.97 (node 597861), 224.06 (node 403981), 53.07 RX (node 1102) - wide, target 4.0 kHz - and 145.13's remote receivers 1301 and 1302 - narrow, target 2.5 kHz (they must match 145.13's transmitter, which is narrow).
+Run after all TX work is finished. Principle: a receiver must hand its audio on at the level that its transmitter turns back into the same deviation. In numbers: tone in at deviation D, tone out of the node's transmitter at D x f_tx, where f_tx is the transmitter's own result (its 9600-file reading / its target; USB-TX-steps.txt), so a node whose transmitter is exactly on target gets output = 1.00 x input.
+The tone source is "the chosen tone source": see TONE-SOURCE.txt for its requirements and the frequency-correction factors. DTMF cannot be used on these nodes (it is muted in chan_simpleusb / app_rpt; TONE-SOURCE.txt). The deviation meter, tools/test_deviation_meter.py, reads the deviation of the source and of the node's output. Tools and tones are in the folders tools/ and tones/ next to this file.
+Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone https://github.com/z28cueball/tuning-tools.git; update later with git pull in the clone folder (<clone folder> below).
 
-Files per node (back each up before the first edit; values are from the 2026-12-06 config grab):
-  146.97  Tunbridge Pi              /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb.conf      [usb]      deemphasis=yes  rxmixerset=500
-  224.06  Claremont analog hub Pi   /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1001.conf  [usb1001]  deemphasis=no   rxmixerset=65
-  53.07 RX (1102) Claremont 6m RX Pi /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1102.conf  [usb1102]  deemphasis=no   rxmixerset=200
-  1301    Hartford Pi               /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1301.conf  [usb1301]  deemphasis not set (= no)  rxmixerset=200   ctcssfrom=usbinvert
-  1302    Claremont 6m RX Pi        /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1302.conf  [usb1302]  deemphasis not set (= no)  rxmixerset=200   ctcssfrom=no
-  (deemphasis= is in simpleusb.conf; rxmixerset= is in the simpleusb_tune_<device>.conf. rxboost= and plfilter= stay as they are.)
+Files per node and the values in the 2026-12-11 15:51 config grab (deemphasis= is in simpleusb.conf; rxmixerset= is in the simpleusb_tune_<device>.conf; rxboost= and plfilter= stay as they are):
+  146.97  Tunbridge Pi              /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb.conf      [usb]      deemphasis=yes  rxmixerset: NOT SET (the line is commented out; the default 500 is in effect)  ctcssfrom=no  carrierfrom=usbinvert  rxboost=0
+  224.06  Claremont analog hub Pi   /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1001.conf  [usb1001]  deemphasis=no   rxmixerset=65   ctcssfrom=usbinvert  carrierfrom=no  plfilter=yes
+  53.07 RX (1102) Claremont 6m RX Pi /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1102.conf [usb1102]  deemphasis=no   rxmixerset=200  ctcssfrom=usb        carrierfrom=usb
+  1301    Hartford Pi               /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1301.conf  [usb1301]  deemphasis not set (= no)  rxmixerset=200  ctcssfrom=usbinvert  carrierfrom=usb
+  1302    Claremont 6m RX Pi        /etc/asterisk/simpleusb.conf and /etc/asterisk/simpleusb_tune_usb1302.conf  [usb1302]  deemphasis not set (= no)  rxmixerset=200  ctcssfrom=no         carrierfrom=usb
+  Receive frequencies are not in the configs. Standard splits would give 146.370 MHz for 146.97 (-600 kHz), 222.460 MHz for 224.06 (-1.6 MHz) and 52.070 MHz for 53.07 (-1.0 MHz) [inference: confirm each against the radio's programming]; 1301 and 1302 listen on 144.530 MHz. The PL each radio needs is also in the radio programming, not the configs (1301 uses 110.9 Hz on 144.530).
 
-Prerequisites:
-- Known-source transmitter: STILL TO BE CHOSEN. It must transmit on the node's receive frequency with standard 750 us pre-emphasis whose own emphasis is known (a radio that passed the TX check, or a service monitor), at a known deviation, and carry CTCSS wherever the node decodes it (1301 uses ctcssfrom=usbinvert; for any other receiver that decodes CTCSS, use the tone its radio is set to decode).
-- Level to reach a known deviation: a service monitor reading, or the Bessel null with a 1004 Hz tone at 2.414 kHz deviation raised by 4.0/2.414 (+4.4 dB, wide) or 2.5/2.414 (+0.3 dB, narrow).
-- Test one receiver at a time on 145.13 (main receiver, 1301 and 1302 would add together on the network; inferred from the app_rpt conference design, not traced line by line). Audio from 1301 and 1302 goes out 145.13 through the MMDVM TX path, so their rxmixerset= sets 145.13's on-air level for those users.
+Receiving rules:
+- The node's receiver audio is repeated at unity by HamVOIP on the repeat nodes (duplex=2: 146.97, 224.06, 403982 for 53.07), and monitor links add no gain (linkmongain not set in any rpt.conf; default 0 dB). erxgain=-3 in rpt.conf is EchoLink only.
+- Test one receiver at a time on 145.13 (1301 and 1302 would add together on the network; inferred from the app_rpt conference design, not traced line by line). Audio from 1301 and 1302 goes out 145.13 through the MMDVM TX path, so their rxmixerset= sets 145.13's on-air level for those users.
+- Time-outs: keep each tone reading well inside the node's time-out; if the repeater times out, wait for it to reset before the next reading.
 
-How to read the level: run simpleusb-tune-menu for the device and open the RX voice display. It is 75 columns for 0-16384, linear: peak = column x 16384 / 75 (about 218 per column). The "3KHz" mark is column 32 (about 7200); a 9600 peak is about column 44. It is coarse (12 dB = a factor of 4 in columns).
+THE RATIO METHOD (146.97, 224.06, 53.07; they repeat the received audio on their own transmitter)
+  Needs: the tone source on the receiver's input frequency (with the PL its radio needs), the meter, and the node's transmit frequency. With one dongle, read in this order and retune between readings (the meter takes --freq; press Ctrl-C and restart it):
+      # 1. Meter on the receiver's INPUT frequency (<IN MHz>), the source keyed: gives D, the input deviation (tone <tone Hz>, 1004 if the source plays 1004 Hz)
+      python3 <clone folder>/tools/test_deviation_meter.py --device 0 --freq <IN MHz>M --gain 30 --tone <tone Hz>
 
-Background processes: none. Editing a .conf file needs your usual asterisk reload or restart, which drops that Pi's links for a moment; changes made in simpleusb-tune-menu apply live.
+      # 2. Meter on the node's OUTPUT frequency (<OUT MHz> = 146.97, 224.06 or 53.07), the same source keyed again: gives O, the repeated deviation
+      python3 <clone folder>/tools/test_deviation_meter.py --device 0 --freq <OUT MHz>M --gain 30 --tone <tone Hz>
+      Then read the input again (step 1); use the average of the two input readings as D (they must agree within 1 %). Two dongles make it simultaneous.
+  Result: ratio r = O / D. Target ratio g = f_tx x (ratio factor from TONE-SOURCE.txt for the tone: 1.000 at 1004 or 1000 Hz).
+  Steps:
+  1 - Emphasis check (optional, only if the chosen source can play the two tones): do the ratio at 504 Hz and at 2016 Hz (tones/two-tone-504Hz-1600.sln and tones/two-tone-2016Hz-1600.sln on the source). The two ratios must agree within 10 %. If they differ by about a factor of 3 (about 10 dB), a deemphasis= or preemphasis= setting does not match the radios' wiring: the one in USB-TX-steps.txt was checked first, so re-check deemphasis= in /etc/asterisk/simpleusb.conf (yes/no) and reload. [inference: a de-emphasis mismatch changes the 2016-vs-504 Hz ratio by a factor of about 3, computed from tools/two_tone_calc.py]
+  2 - Read D and O with the single tone as above, and compute r = O / D
+  3 - In simpleusb-tune-menu for the device, change rxmixerset= (0-999) until r = g within 2 %. The step size is not the same everywhere: change it by about 10 % of its value, read r again, then interpolate between the two readings. Save in the tune menu.
+  4 - Check the file: /etc/asterisk/simpleusb_tune_<device>.conf must hold an uncommented rxmixerset= line (on 146.97 it is commented out in the grab) and still hold txdsplvl= as USB-TX-steps.txt left it
+  5 - Record deemphasis= and rxmixerset= for the node
 
-Steps (repeat for each node):
-1 - Use the known-source transmitter (with CTCSS where the node needs it) to send tones/two-tone-alt-504-2016-1600.sln, or 504 Hz then 2016 Hz tones from a service monitor, at a normal level (the 504 Hz tone around 0.3-0.6 kHz deviation)
-2 - Use the simpleusb-tune-menu RX voice display to read the peak of the 504 Hz tone and of the 2016 Hz tone (columns x 16384 / 75)
-3 - Use python3 tools/two_tone_read.py rx usb-de-yes (or usb-de-no, matching the node's current deemphasis=) <504 peak> <2016 peak> to check deemphasis= in simpleusb.conf: expected 2016-vs-504 is +1.8 dB with deemphasis=yes (discriminator flat), or about +0.6 dB with deemphasis=no (radio output already de-emphasized)
-4 - Use the two_tone_read.py verdict to set deemphasis= in simpleusb.conf: with deemphasis=yes, about -9.5 dB means the radio output is already de-emphasized, so set deemphasis=no; with deemphasis=no, about +12 dB (+11.8 or +12.2) means nothing de-emphasizes, so set deemphasis=yes; a result at the expected value means leave it; then reload (if a source with flat audio is used, every expectation shifts by -11.4 dB and the tool does not do that shift)
-5 - Use the known-source transmitter sending a 1004 Hz tone at the node's target deviation (4.0 kHz; 2.5 kHz if the receiver cannot do wide), with CTCSS where needed, and the simpleusb-tune-menu RX voice display to read the 1004 Hz peak
-6 - Use that 1004 Hz peak to set rxmixerset= (0-999) in simpleusb-tune-menu, raising or lowering it from the node's current value until the display reads a 9600 peak (about column 44), then save in the tune menu
-7 - Use the saved simpleusb_tune_<device>.conf to record deemphasis= and rxmixerset= for the node (rxboost= and plfilter= unchanged)
+NODE 146.97 (597861, Tunbridge Pi, device [usb], duplex=2: HamVOIP does the local repeat)
+  Source on its input frequency (146.370 MHz if the standard split applies) with the PL its radio decodes (not in the configs).
+  g = 0.857 x 1.000 = 0.86 (its transmitter reads 3.43 kHz for the 4.0 kHz target at 999/999, USB-TX-steps.txt). Control: rxmixerset (grab: not set, default 500 in effect). Un-comment the line / let the first tune-menu save write it, then adjust until O / D = 0.86.
+  Emphasis: deemphasis=yes with preemphasis=yes (checked 2026-12-11); the end-to-end 1750 Hz ratio factor is 1.004 (TONE-SOURCE.txt).
+  (If narrow instead: retune the transmitter to 2.5 kHz first (its output can reach it); then g = 1.00 and the deemphasis check is unchanged.)
+
+NODE 224.06 (403981, Claremont analog hub Pi, device [usb1001], duplex=2)
+  Source on its input frequency (222.460 MHz if the standard split applies) with the PL its radio decodes (ctcssfrom=usbinvert: the radio's PL line must be active).
+  g = 0.99 (its transmitter: the 9600 file reads 3.97 kHz = 0.9925 x 4.0). Control: rxmixerset (grab: 65), adjusted until O / D = 0.99.
+  Emphasis: deemphasis=no and preemphasis=no are not verified; the step-1 two-tone ratio check settles it. Ratio factor at 1750 Hz is 0.976 for no/no.
+  (If narrow instead: g = 1.00 x its narrow transmitter result; the process is unchanged.)
+
+NODE 53.07 (1102 receives on 6 m, monitor-linked into 403982 which transmits on usb1002, duplex=2)
+  Source on 6 m on 1102's input frequency (52.070 MHz if the standard split applies) with the PL 1102 decodes (ctcssfrom=usb).
+  g = f_tx of 403982 = (the 9600 file's reading on 53.07, USB-TX-steps.txt step 5) / 4.0; if it reads 4.000 then g = 1.00. Control: rxmixerset on usb1102 on the Claremont 6m RX Pi (grab: 200), adjusted until O / D = g, where O is read on 53.07 MHz.
+  403982 has its own receiver (usb1002; rxmixerset=300, ctcssfrom=usbinvert): if its radio also hears the 6 m source it adds to 1102's audio. Take its receive path out of the test (unplug or squelch it) or calibrate it afterwards in the same way (it has the same target g).
+  (If narrow instead: g = f_tx measured against 2.5 kHz and the same process.)
+
+THE USRP-CAPTURE METHOD (1301 and 1302: receive only, monitor-linked into 597860 on the Norwich Pi, which sends them out 145.13)
+  Both receivers are narrow (target 2.5 kHz) to match 145.13's transmitter. The reading is the audio that node 597860 sends to MMDVMHost, captured on the Norwich Pi; node 597860 transmits 9600 peak as 2.5 kHz (the MMDVM TX calibration).
+  Source on 144.530 MHz near the receiver under test, with its PL (1301 uses ctcssfrom=usbinvert; the PL on this frequency is 110.9 Hz; 1302 has ctcssfrom=no, carrier access). Test one receiver at a time and keep the source out of the Norwich main receiver's range: if that receiver also hears the source, app_rpt gives its own audio priority over network audio [inference from the receiver-priority note in the audio diagrams], and the capture would read silence or the wrong audio.
+      # On the Norwich Pi, while testing 1301: drop the permanent monitor link to 1302
+      asterisk -rx "rpt fun 597860 *711302"
+
+      # On the Norwich Pi, while testing 1302: drop the permanent monitor link to 1301
+      asterisk -rx "rpt fun 597860 *711301"
+
+      # Afterwards restore both (this is what the node's startup_macro does)
+      asterisk -rx "rpt fun 597860 *721301"
+      asterisk -rx "rpt fun 597860 *721302"
+  Reading: capture the 597860 <-> MMDVMHost link on the Norwich Pi and read the line ending "-> :34003" (towards MMDVMHost, the transmit path):
+      # <tone Hz> = the source's tone; Ctrl-C stops tcpdump
+      tcpdump -i any -w /tmp/usrp.pcap udp port 34003 or udp port 32003
+
+      # Level per second for the tone; the tone-amp of the "-> :34003" line is the reading R
+      python3 <clone folder>/tools/usrp_pcap_level.py --tone <tone Hz> /tmp/usrp.pcap
+  Steps:
+  1 - Read D, the source's deviation at 144.530 MHz, with the meter (before and after, the two readings within 1 %)
+  2 - T = 9600 x D / 2.5 x factor (USB node via the USRP capture, deemphasis=no: 1.000 for 1004 and 1000 Hz, 1.03 for 1750 Hz; TONE-SOURCE.txt)
+  3 - In simpleusb-tune-menu for the device (usb1301 on the Hartford Pi, usb1302 on the Claremont 6m RX Pi) change rxmixerset= until R is within 2 % of T (by the same interpolation as above), then save
+  4 - Record deemphasis= (not set = no; confirm with the two-tone check if the source can play it) and rxmixerset=
+  The on-air result on 145.13 is not used: its main receiver would add to it.
+  (If wide instead: the target in step 2 is 4.0 kHz, and the transmitter side (145.13) would also have to be wide.)
 
 Notes:
-- 1301 and 1302 are 145.13's remote receivers: calibrate them here, one at a time.
 - Board and radio settings are not touched.
+- The simpleusb-tune-menu RX voice display (75 columns, about 218 counts each, "3KHz" mark at column 32) is no longer the measurement; it is only a rough live check that audio is arriving.

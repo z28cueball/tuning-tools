@@ -6,10 +6,18 @@
 #     carrier dB  = height of the carrier line; sideband dB = height of ONE first sideband
 #                   (504 Hz or 2016 Hz away from the carrier). Any dB scale, same for all four.
 #     <chain> = mmdvm | usb-pre-yes | usb-pre-no   (the node's current software emphasis)
+# TX check from the deviation meter (tools/test_deviation_meter.py), no SDR dB reading needed:
+#   python3 two_tone_read.py tx-dev <chain> <504 Hz deviation kHz> <2016 Hz deviation kHz>
+#     run the meter once with --tone 504 and once with --tone 2016 while tones/two-tone-alt-504-2016-1600.sln plays;
+#     <chain> is the same as for tx. The verdict is the same as the SDR route (it uses the 2016-vs-504 deviation ratio).
 # RX check (read in HamVOIP while the receiver hears a pre-emphasized source sending the tones):
 #   python3 two_tone_read.py rx <chain> <504 peak> <2016 peak>
 #     peaks = linear int16 peaks (usrp_pcap_level.py, or the simpleusb-tune-menu RX display)
 #     <chain> = mmdvm | usb-de-yes | usb-de-no
+# RX check normalised by the source's own deviation (tones from any source, flat or pre-emphasized, read with the deviation meter):
+#   python3 two_tone_read.py rx-dev <chain> <504 peak> <2016 peak> <504 deviation kHz> <2016 deviation kHz>
+#     deviations = the meter's reading on the source at each tone; peaks as for rx. The tool divides each peak by its
+#     deviation and adds 11.4 dB (the rise of an ideal 750 us pre-emphasized source) to match the expected values below.
 # Expected values come from two_tone_calc.py (source coefficients). Only Python 3 standard library.
 import math, sys
 
@@ -47,6 +55,8 @@ CASES = {
   'usb-de-no':   [(12.0,  'discriminator flat, nothing de-emphasizes: set deemphasis=yes'),
                   (0.6,   'radio output already de-emphasized: deemphasis=no is RIGHT')]}}
 
+RX_SOURCE_RISE_DB = 11.4   # 2016-vs-504 Hz deviation rise of an ideal 750 us pre-emphasized source at equal audio level
+
 def verdict(kind, chain, d):
     cases = CASES[kind][chain]
     best = min(cases, key=lambda c: abs(c[0]-d))
@@ -65,6 +75,15 @@ if __name__ == '__main__':
         print(f"2016 Hz: sideband {s20-c20:+.1f} dB re carrier -> index {b20:.3f} -> deviation {d20:.3f} kHz")
         if b5 > 2.3 or b20 > 2.3: print("WARNING: index near the first carrier null; use a quieter tone file")
         verdict('tx', a[1], 20*math.log10(d20/d5))
+    elif len(a) == 4 and a[0] == 'tx-dev':
+        d5, d20 = float(a[2]), float(a[3])
+        print(f"504 Hz : deviation {d5:.3f} kHz\n2016 Hz: deviation {d20:.3f} kHz")
+        verdict('tx', a[1], 20*math.log10(d20/d5))
+    elif len(a) == 6 and a[0] == 'rx-dev':
+        p5, p20, d5, d20 = map(float, a[2:])
+        norm = 20*math.log10((p20/d20)/(p5/d5))
+        print(f"peak per kHz of source deviation: 504 Hz {p5/d5:.0f}, 2016 Hz {p20/d20:.0f}  (2016-vs-504 {norm:+.1f} dB; +11.4 dB added below to match the table)")
+        verdict('rx', a[1], norm + RX_SOURCE_RISE_DB)
     elif len(a) == 4 and a[0] == 'rx':
         p5, p20 = float(a[2]), float(a[3])
         verdict('rx', a[1], 20*math.log10(p20/p5))

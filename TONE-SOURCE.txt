@@ -1,0 +1,65 @@
+TONE SOURCE - what the receive calibration needs, and the frequency-correction factors
+
+Used by: MMDVM-RX-steps.txt and USB-RX-steps.txt. Files are in the folders tools/ and tones/ next to this file.
+
+What it is for
+  Every receive step sends a tone from "the chosen tone source" into a receiver, on that receiver's input frequency, and compares what the
+  receiver delivers with the tone's deviation as read by tools/test_deviation_meter.py. This file says what the source must be; it does not
+  pick a product. Which source to use is a separate decision.
+
+Requirements for the chosen tone source
+  1. Steady: the same level for the whole reading (10 s or more) and between readings. It must not depend on acoustics: no microphone picking
+     up a speaker, no phone held to a microphone. The audio must arrive electrically (cable, interface) or be generated inside the radio.
+  2. One tone at a time, at a known and steady frequency (1004 Hz preferred; see the factor table below for others). The meter and
+     tools/usrp_pcap_level.py each read one tone per reading.
+  3. It transmits on the receiver's input frequency, with the CTCSS (PL) tone that receiver needs (listed in each node block of the step files).
+  4. Its deviation is MEASURED, not set: the deviation meter on the source's own signal gives the number D (kHz) used in the calculations.
+     The source level does not have to hit a particular number. Keep D between about 1.5 kHz (the meter is tested from there up) and the
+     node's target (2.5 kHz narrow, 4.0 kHz wide), so the receiver is not overdriven.
+  5. No limiter or compressor acting on the tone. Check once: halve the audio level at the source; the meter's reading must halve (within 3 %).
+     If it falls by less, the source is limiting: lower the level until it halves.
+  6. A way to repeat the same level: read the source before and after the node reading (two source readings within 1 %).
+  7. For the two-tone emphasis checks only: it must be able to play tones/two-tone-504Hz-1600.sln and tones/two-tone-2016Hz-1600.sln (or the
+     alternating file) at a fixed level. If it cannot, skip those checks and keep the settings as they are.
+
+Frequency-correction factors
+  The factor says how much larger or smaller a tone at the SAME deviation reads, compared with a 1004 Hz tone, after the receive chain.
+  Multiply the 1004 Hz target by the factor for the tone you use. These are computed from the filter coefficients in the source code
+  (tools/two_tone_calc.py), not measured [inference: the source code is for the versions in /workspace/audio-level-research, not read from
+  the Pis].
+
+  Tone        MMDVM node, DeEmphasis=1      USB node, via the USRP capture        USB node, RF ratio (output / input),
+              (MMDVM-RX-steps.txt)          (1301, 1302: deemphasis=no)           emphasis matched end to end
+                                                                                   146.97 (yes/yes)   224.06, 53.07 (no/no)
+  1004 Hz     1.000                         1.000                                  1.000              1.000
+  1000 Hz     1.004                         1.000                                  1.000              1.000
+  1750 Hz     0.495                         1.03                                   1.004              0.976
+  941 Hz DTMF 1.071                         not usable (DTMF is muted, below)      not usable         not usable
+
+  Notes:
+  - MMDVM column: the receive chain with DeEmphasis=1 reads a 1750 Hz tone about half as loud as 1004 Hz at the same deviation. With
+    DeEmphasis=0 the 1750 Hz factor would be 0.962, but every MMDVM node runs DeEmphasis=1.
+  - The USB RF-ratio columns apply to the ratio output deviation / input deviation measured at that tone frequency; the node's receive
+    and transmit emphasis settings cancel when they match the radios' wiring.
+  - Any other frequency: compute it with tools/two_tone_calc.py before using it.
+
+DTMF cannot be the source on the USB nodes
+  On every simpleusb node (146.97, 224.06, 1102, 1301, 1302) a DTMF digit is muted before it reaches the repeat audio or any link:
+  - chan_simpleusb runs Asterisk's DTMF detector on the receive audio with the MUTECONF option (chan_simpleusb.c: .usedtmf = 1, and the
+    digit mode DSP_DIGITMODE_DTMF | DSP_DIGITMODE_MUTECONF | DSP_DIGITMODE_RELAXDTMF); a detected digit is returned as a DTMF event in place of audio.
+  - app_rpt turns detection on at start-up (ast_channel_setoption(rxchannel, AST_OPTION_TONE_VERIFY, 1)); only value 3 turns it off, and app_rpt
+    never sends 3 there. No simpleusb.conf key changes it.
+  - app_rpt then zeroes the frames around the digit (dtmfed -> ismuted) before they go to the transmitter or the links.
+  This is verified in the source of ASL1 (AllStarLink/Asterisk 37b1ab6), ASL3 app_rpt and the HamVOIP archive (RPi2_Allstar_V1.0). The HamVOIP
+  2022-01-22 build the nodes run is not public, so for that build it is an INFERENCE. To confirm on air: hold a DTMF key into 146.97 with the
+  deviation meter on the 146.97 output; if the repeater passes the digit tone, this analysis is wrong for that build and should be revisited.
+  MMDVM nodes are different: HamVOIP's chan_usrp has no DTMF detector (so nothing is muted before the USRP capture point), and the MMDVM
+  firmware and MMDVMHost FM code have no DTMF handling. A DTMF tone could be read there with tools/usrp_pcap_level.py --tone 941 --tone 1336,
+  but it gives no advantage over a single steady tone, and it needs the 1.071 factor.
+
+Reading the source
+  # Show the tone's deviation on the source's own signal: the meter, dongle 0, tuned to the receiver's INPUT frequency, tuner gain 30 dB
+  python3 <clone folder>/tools/test_deviation_meter.py --device 0 --freq <input frequency>M --gain 30 --tone <tone Hz> --pl <PL Hz>
+
+  Put the SDR some distance from the source, or lower --gain, if the S/N column is poor or the reading jumps (a close transmitter overloads
+  the dongle). <clone folder> is the folder git clone created (see README.txt). --pl can be left out (the meter finds the PL itself).

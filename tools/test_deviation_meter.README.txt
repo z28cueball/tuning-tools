@@ -17,8 +17,16 @@ What it does
   It needs Python 3.9 or newer and rtl_fm (Debian package rtl-sdr). Nothing else. Network (rtl_tcp) input is not supported.
 
 How to use it with a node
-  Play tones/ref-wide-1004Hz-5795.sln (30 s long) through the node, and adjust the TX level until "tone" reads 2.414 kHz
-  (0.00 dB). Narrow nodes use tones/ref-narrow-1004Hz-9271.sln with the same 2.414 kHz target.
+  TX level: play tones/ref-wide-1004Hz-5795.sln (30 s long) through the node, and adjust the TX level until "tone" reads 2.414 kHz
+  (0.00 dB). Narrow nodes use tones/ref-narrow-1004Hz-9271.sln with the same 2.414 kHz target. 2.414 kHz is 2.404826 x 1004 Hz,
+  the first carrier null of a 1004 Hz tone; it is 60.4 % of a 4.0 kHz target and 96.6 % of a 2.5 kHz target.
+  Target check: then play tones/ref-level-1004Hz-9600.sln; it must read 2.500 kHz (narrow node) or 4.000 kHz (wide node), within 2 %.
+  (A reading well below that while the reference file is right means the radio or the interface is limiting; a reading low by the same
+  fraction at every level means the chain is out of gain range, as on 146.97 at 0.857.)
+  RX use: the meter also reads a tone source. Point it at a receiver's input frequency (the source keyed) to get the source's deviation D,
+  and at a repeater's output frequency to get the repeated deviation O; O / D is the node's receive-to-transmit ratio (USB-RX-steps.txt).
+  Two-tone check: run it with --tone 504 and then --tone 2016 while tones/two-tone-504Hz-1600.sln and tones/two-tone-2016Hz-1600.sln play,
+  and feed the two readings to tools/two_tone_read.py (tx-dev mode on a transmitter, rx-dev on a receiver).
   MMDVMCal's 12.5 kHz FM tone: it is labelled 1039.5 Hz but is actually about 1043.5 Hz, so run with --tone 1039.5;
   the meter shows the measured frequency and uses 2.404826 x that as the target (about 2.509 kHz).
   Limiter check: step the level down; if the reading does not drop by the same number of dB, the radio is limiting.
@@ -63,5 +71,4 @@ Background processes
 Accuracy (tested against synthetic signals through the real rtl_fm.c code, and on one real grab)
   Within 0.09 % (0.008 dB) for tones of 1.5-5 kHz deviation, PL 67.0, 97.4 and 250.3 Hz at 300-750 Hz, carrier offsets
   of -3 to +6 kHz and carrier-to-noise down to 19 dB in 16 kHz, and with the tone +/-0.5 % and +/-1.5 % away from
-  --tone (frequency found within 0.05 Hz). On Rob's 446.325 MHz grab it reads 1043.5 Hz and 1.879 kHz, -2.51 dB. Not yet checked against a real transmitter: the
-  suggested check is a node with no PL, where the meter should read 2.414 kHz at the carrier null already found.
+  --tone (frequency found within 0.05 Hz). On Rob's 446.325 MHz grab it reads 1043.5 Hz and 1.879 kHz, -2.51 dB. On real transmitters (2026-12-11): 446.325 MHz narrow, the MMDVMCal tone read 2.497 kHz at TX level 66.5 and about 2.51 kHz at 67 (target 2.509), and tones/ref-narrow-1004Hz-9271.sln then read 2.417 against 2.414 (0.1 % high); 224.06 MHz read 2.408 kHz with tones/ref-wide-1004Hz-5795.sln and 3.97 kHz with tones/ref-level-1004Hz-9600.sln (txmixaset 8, txdsplvl 730, no limiting); 146.97 MHz read 2.07 kHz on step-wide_13 and 2.31 kHz on step-wide_17 (expected 2.32 from the first), a linear 0.857 x. Not checked on a real transmitter: tone sources other than 1004 Hz and 1043.5 Hz (the 1043.5 Hz MMDVMCal tone was found and read correctly).
