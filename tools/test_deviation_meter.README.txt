@@ -2,19 +2,25 @@ test_deviation_meter - live FM deviation meter for setting TX audio levels with 
 
 What it does
   Reads rtl_fm's FM discriminator output and shows, on one line that rewrites itself about 3 times a second:
-    tone   the test tone's peak deviation in kHz (default 1004 Hz), measured in a band a few Hz wide around the tone,
-           so PL and its harmonics do not change it, plus its difference in dB from the null target
-           2.405 x 1004 Hz = 2.414 kHz (the same point the carrier null marks)
+    tone   the frequency found for the test tone, and its peak deviation in kHz, measured in a band a few Hz wide
+           around it, so PL and its harmonics do not change it, plus its difference in dB from the null target.
+           The tone is searched for within +/-2 % or +/-25 Hz of --tone (default 1004 Hz), whichever range is wider,
+           so a tone that is a little off its nominal frequency is still found and its real frequency is shown.
+           The null target is 2.404826 x the MEASURED tone frequency (the same point the carrier null marks):
+           2.414 kHz for 1004 Hz, 2.509 kHz for 1043.5 Hz
     PL     the CTCSS tone it found (67.0-254.1 Hz, found automatically) and its peak deviation
     pk     total peak deviation of everything (tone + PL + noise); approximate, noise makes it read high
     ofs    how far the carrier is from --freq
     S/N    the tone against everything left over in 0-6 kHz (signal-quality indicator, not a SINAD meter)
   Each reading covers the last 2.0 s of signal (--window), so after a level change wait about 2 s for it to settle.
+  The first 1.0 s of audio is discarded (startup transient).
   It needs Python 3.9 or newer and rtl_fm (Debian package rtl-sdr). Nothing else. Network (rtl_tcp) input is not supported.
 
 How to use it with a node
   Play tones/ref-wide-1004Hz-5795.sln (30 s long) through the node, and adjust the TX level until "tone" reads 2.414 kHz
   (0.00 dB). Narrow nodes use tones/ref-narrow-1004Hz-9271.sln with the same 2.414 kHz target.
+  MMDVMCal's 12.5 kHz FM tone: it is labelled 1039.5 Hz but is actually about 1043.5 Hz, so run with --tone 1039.5;
+  the meter shows the measured frequency and uses 2.404826 x that as the target (about 2.509 kHz).
   Limiter check: step the level down; if the reading does not drop by the same number of dB, the radio is limiting.
 
 Commands (224.06 MHz example; device 0; gain 30 dB)
@@ -37,6 +43,9 @@ python3 test_deviation_meter.py --device 0 --freq 224.06M --log
 # force a PL frequency (or --pl off to skip the PL search), and a different test tone
 python3 test_deviation_meter.py --device 0 --freq 224.06M --pl 97.4 --tone 1004
 
+# 446.325 MHz narrow MMDVM repeater using MMDVMCal's 12.5 kHz tone (labelled 1039.5 Hz)
+python3 test_deviation_meter.py --device 0 --freq 446.325M --tone 1039.5
+
 Rules for a piped rtl_fm command
   Use -M fm, -s 48000 (or pass the same value to --rate), -l 0, and the 1700 Hz tune offset with --tune-offset 1700.
   Do not add -E deemp, -E dc, -r, -A fast, -A lut, -F or -o: each one changes the scaling or filters the audio.
@@ -51,7 +60,8 @@ Background processes
   Mode 1 runs rtl_fm as a child process and stops it on exit (Ctrl-C, kill, error, or end of signal); it also asks Linux
   to stop rtl_fm if the script itself is killed outright. Mode 2 runs nothing itself. Nothing is left running.
 
-Accuracy (tested only against synthetic signals through the real rtl_fm.c code, not on the air yet)
-  Within 0.06 % (0.005 dB) for tones of 1.5-5 kHz deviation, PL 67.0, 97.4 and 250.3 Hz at 300-750 Hz, carrier offsets
-  of -3 to +6 kHz and carrier-to-noise down to 19 dB in 16 kHz. Not yet checked against a real transmitter: the
+Accuracy (tested against synthetic signals through the real rtl_fm.c code, and on one real grab)
+  Within 0.09 % (0.008 dB) for tones of 1.5-5 kHz deviation, PL 67.0, 97.4 and 250.3 Hz at 300-750 Hz, carrier offsets
+  of -3 to +6 kHz and carrier-to-noise down to 19 dB in 16 kHz, and with the tone +/-0.5 % and +/-1.5 % away from
+  --tone (frequency found within 0.05 Hz). On Rob's 446.325 MHz grab it reads 1043.5 Hz and 1.879 kHz, -2.51 dB. Not yet checked against a real transmitter: the
   suggested check is a node with no PL, where the meter should read 2.414 kHz at the carrier null already found.

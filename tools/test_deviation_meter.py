@@ -4,10 +4,12 @@
 #
 # It reads the FM discriminator output of rtl_fm (signed 16-bit samples) and shows,
 # on one line that rewrites itself:
-#   tone   peak deviation of the test tone (default 1004 Hz), in kHz, measured in a
-#          narrow band around the tone, so PL and its harmonics do not affect it;
+#   tone   the frequency found for the test tone (searched within +/-2 % or +/-25 Hz
+#          of --tone, whichever is wider), and its peak deviation in kHz, measured in a
+#          narrow band around it, so PL and its harmonics do not affect it;
 #          "peak" = the amplitude of that sine wave in Hz of deviation
-#   vs     that reading in dB against the null target (2.405 x tone = 2.414 kHz)
+#   vs     that reading in dB against the null target, 2.404826 x the MEASURED tone
+#          frequency (2.414 kHz for 1004 Hz, 2.509 kHz for 1043.5 Hz)
 #   PL     the CTCSS tone found (67.0-254.1 Hz) and its peak deviation
 #   pk     total peak deviation of everything (tone + PL + noise), approximate
 #   ofs    carrier offset from the tuned frequency
@@ -52,6 +54,10 @@ MIN_TONE_HZ = 50.0    # below this the tone is shown as absent, Hz
 PEAK_BLOCK = 4        # samples averaged before the total-peak and tone measurements
 PL_RATE = 1000        # approximate sample rate used for the PL search, Hz
 TUNE_OFFSET_HZ = 1700 # tune rtl_fm this far above --freq (see note below), Hz
+TONE_SEARCH_PCT = 2.0 # look for the tone within +/- this % of --tone ...
+TONE_SEARCH_MIN_HZ = 25.0  # ... or +/- this many Hz, whichever range is wider
+TONE_TRACK_HZ = 3.0   # re-find the tone only when it moved more than this, Hz
+SKIP_START_S = 1.0    # discard this much audio at the start (rtl_fm/dongle startup), s
 
 # Why tune off-frequency: rtl_fm 0.6.0's rotate_90() negates bytes as 255 - x and
 # then subtracts 127 (rtl_fm.c lines 283-301, 797-800), which leaves a small fixed
@@ -140,9 +146,28 @@ class Meter:
         if self.tone >= self.r1 / 2:
             raise SystemExit("--tone must be below %.0f Hz at this --rate" % (self.r1 / 2))
         self.ft1 = flattop(self.n1)
-        self.tone_tab = tables(self.ft1, tone, self.r1, plain=True)
+        self.hn1 = hann(self.n1)
+        self.search = max(tone * TONE_SEARCH_PCT / 100.0, TONE_SEARCH_MIN_HZ)
+        self.lo_f = max(1.0, tone - self.search)
+        self.hi_f = min(self.r1 / 2.0 - 1.0, tone + self.search)
+        self.grid_step = 0.5 / window   # Hann main lobe is 4/window Hz wide
+        # The search runs on the window mixed down by the nominal tone and averaged
+        # in blocks of SEARCH_BLOCK samples (about 300 Hz), which keeps the whole
+        # search range and costs little; amplitude is still measured on y.
+        self.sb = max(1, round(self.r1 / 300.0))
+        self.rs = self.r1 / self.sb
+        ns = self.n1 // self.sb
+        hs = hann(ns)
+        w = 2.0 * math.pi * tone / self.r1
+        hw = [hs[i // self.sb] for i in range(ns * self.sb)]
+        self.mix_c = array("d", [hw[i] * math.cos(w * i) for i in range(len(hw))])
+        self.mix_s = array("d", [hw[i] * math.sin(w * i) for i in range(len(hw))])
+        self.ns = ns
+        self.search_step = self.grid_step
+        self.tone_f = None
+        self.tone_tab = None
+        self.set_tone(tone)
         self.pl_y = {}
-        self.tone_corr = 1.0 / (PEAK_BLOCK * boxcar_gain(tone, PEAK_BLOCK, rate) * chain_gain(tone, rate))
         hn2 = hann(self.n2)
         if pl == "auto":
             cands = CTCSS
@@ -176,6 +201,44 @@ class Meter:
     def ready(self):
         return len(self.y) >= self.n1
 
+    def set_tone(self, f):
+        self.tone_f = f
+        self.tone_tab = tables(self.ft1, f, self.r1, plain=True)
+        self.tone_corr = 1.0 / (PEAK_BLOCK * boxcar_gain(f, PEAK_BLOCK, self.rate)
+                                * chain_gain(f, self.rate))
+
+    def find_tone(self, r):
+        # strongest Hann-windowed component between lo_f and hi_f, refined by
+        # parabolic interpolation on the log amplitudes of the three grid points
+        sb, ns = self.sb, self.ns
+        n = ns * sb
+        mr = list(map(mul, r[:n], self.mix_c))
+        mi = list(map(mul, r[:n], self.mix_s))
+        u = [sum(mr[j * sb:(j + 1) * sb]) for j in range(ns)]
+        v = [sum(mi[j * sb:(j + 1) * sb]) for j in range(ns)]
+        amps, fs = [], []
+        f = self.lo_f
+        while f <= self.hi_f + 1e-9:
+            d = -2.0 * math.pi * (f - self.tone) / self.rs
+            cd, sd = math.cos(d), math.sin(d)
+            c = s_ = 0.0
+            re, im = 1.0, 0.0
+            for j in range(ns):
+                c += u[j] * re + v[j] * im
+                s_ += u[j] * im - v[j] * re
+                re, im = re * cd - im * sd, re * sd + im * cd
+            amps.append(math.hypot(c, s_))
+            fs.append(f)
+            f += self.search_step
+        i = max(range(len(amps)), key=amps.__getitem__)
+        f = fs[i]
+        if 0 < i < len(amps) - 1 and min(amps[i - 1:i + 2]) > 0:
+            la, lb, lc = (math.log(v) for v in amps[i - 1:i + 2])
+            den = la - 2.0 * lb + lc
+            if den < 0:
+                f += max(-0.5, min(0.5, 0.5 * (la - lc) / den)) * self.grid_step
+        return f, amps[i]
+
     def pl_table(self, f):
         # flat-top tables at the 12 kHz rate for the PL tone found (kept for reuse)
         if f not in self.pl_y:
@@ -193,6 +256,11 @@ class Meter:
         ofs = mean / PEAK_BLOCK * k + self.tune_offset
         peak = max(max(y) - mean, mean - min(y)) / PEAK_BLOCK * k
         r = list(map(sub, y, repeat(mean)))
+        found, _ = self.find_tone(r)
+        if self.tone_f is None or abs(found - self.tone_f) > TONE_TRACK_HZ:
+            self.set_tone(found)
+        elif abs(found - self.tone_f) > 0.02:
+            self.set_tone(self.tone_f + 0.5 * (found - self.tone_f))
         tone_c, ta, tb = fit(r, self.tone_tab)
         tone_hz = tone_c * self.tone_corr * k
         r = subtract(r, self.tone_tab, ta, tb)
@@ -214,16 +282,17 @@ class Meter:
         snr = None
         if tone_hz >= MIN_TONE_HZ and resid_hz > 0:
             snr = 20.0 * math.log10(tone_hz / math.sqrt(2.0) / resid_hz)
-        return dict(tone=tone_hz, pl_f=pl_f, pl=pl_hz, peak=peak, ofs=ofs,
+        return dict(tone=tone_hz, tone_f=self.tone_f, pl_f=pl_f, pl=pl_hz, peak=peak, ofs=ofs,
                     resid=resid_hz, snr=snr)
 
     def line(self, m):
         if m["tone"] >= MIN_TONE_HZ:
-            t = "tone %4.0fHz %6.4f kHz %+6.2f dB vs %.3f" % (
-                self.tone, m["tone"] / 1000.0, 20.0 * math.log10(m["tone"] / self.target),
-                self.target / 1000.0)
+            target = BESSEL_NULL * m["tone_f"]
+            t = "tone %6.1fHz %6.4f kHz %+6.2f dB vs %.3f" % (
+                m["tone_f"], m["tone"] / 1000.0, 20.0 * math.log10(m["tone"] / target),
+                target / 1000.0)
         else:
-            t = "tone %4.0fHz   --- (no tone)               " % self.tone
+            t = "tone %6.1fHz   --- (no tone)               " % self.tone
         if m["pl_f"] is not None:
             p = "PL %5.1fHz %5.3f kHz" % (m["pl_f"], m["pl"] / 1000.0)
         elif self.pl_mode == "off":
@@ -325,14 +394,22 @@ def main():
         signal.signal(signal.SIGHUP, on_term)
 
     nbytes = meter.step * 2
+    skip = int(SKIP_START_S * a.rate) * 2   # bytes of startup audio to discard
     swap = sys.byteorder != "little"
     last = ""
     t0 = time.time()
     rc = 0
     try:
-        sys.stderr.write("target %.3f kHz for %.0f Hz; window %.1f s; waiting for %.1f s of signal...\n"
-                         % (meter.target / 1000.0, a.tone, a.window, a.window))
+        sys.stderr.write("looking for the tone within %.1f-%.1f Hz; null target = 2.404826 x measured tone; "
+                         "window %.1f s; skipping the first %.1f s...\n"
+                         % (meter.lo_f, meter.hi_f, a.window, SKIP_START_S))
         while True:
+            if skip > 0:
+                d = src.read(skip)
+                skip -= len(d)
+                if len(d) == 0:
+                    break
+                continue
             data = src.read(nbytes)
             if not data or len(data) < nbytes:
                 break
