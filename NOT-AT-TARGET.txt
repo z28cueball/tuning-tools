@@ -1,0 +1,5 @@
+NODES THAT CAN'T REACH TARGET (fix needs a site visit unless noted)
+146.97 TX (597861): out of gain range at txmixaset 999 / txdsplvl 999; ref-level-1004Hz-9600 reads 3.43 kHz = 0.857 x 4.0 (linear, not clipping) - 2026-12-11
+53.07 TX (403982): ref-wide-1004Hz-5795 on target (2.413), ref-level-1004Hz-9600 reads 3.748 kHz = 0.937 x 4.0 (looks like compression, inferred) - 2026-12-12
+147.42 TX (403984): radio is wide (RX needs a wide HT for PL), but TX clips at about 2.93 kHz (MMDVMCal 20k, 1633 Hz) / 3.01 kHz (9600 file at FMTXLevel 99); board ruled out; held at FMTXLevel 43 (2.5 kHz) pending readings at 30/35/40 - 2026-12-12
+WATCH: 145.13 remote receivers 1301/1302 - may need wide RX while 145.13 TX is narrow; not tested yet
