@@ -1,0 +1,33 @@
+RX CHEAT SHEET
+<...> = the node's row in the NODE TABLE (RX-INSTRUCTIONS.txt). Tools are in ~/tuning-tools/tools.
+MMDVM nodes: MMDVM.ini must have MaxDevLevel=0 and only one CTCSSLevel line.
+
+ALL NODES EXCEPT 53.07
+1. Set HT to <Input MHz>, PL <PL>, bandwidth <WN>.
+2. SDR computer: run test_deviation_meter.py --device 0 --freq <Input MHz>M --gain 30 --tone 1000
+3. Node's Pi: run usrp_testnode.sh add
+4. Node's Pi: asterisk -rx "rpt cmd 1990 ilink 2 <Node#>"
+5. 145.13 only, Norwich Pi: asterisk -rx "rpt fun 597860 *711301" and asterisk -rx "rpt fun 597860 *711302"
+6. Optional: turn local repeat off (REPEAT OFF / ON table, RX-INSTRUCTIONS.txt).
+7. Node's Pi: run usrp_pcap_level.py --listen 34090 --tone 1000
+8. Transmit HT tone (PTT + CALL) for 10 s; note the kHz value after "tone 1000.0Hz" in test_deviation_meter.py.
+9. Transmit HT tone for 10 s; note "tone-amp" from the middle of the 10 s in usrp_pcap_level.py.
+10. Adjust the node's gain (Gain column) until step 9's value = step 8's value x <K>. Repeat step 9 after each change.
+11. rxmixerset only: in simpleusb-tune-menu press W, then 0.
+
+53.07
+1. Set Yaesu to 52.070, PL 97.4.
+2. SDR computer: run test_deviation_meter.py --device 0 --freq 52.070M --gain 30 --tone 1750
+3. Transmit Yaesu 1750 tone (MONI) for 10 s; note the kHz value after "tone 1750.0Hz".
+4. SDR computer: run test_deviation_meter.py --device 0 --freq 53.07M --gain 30 --tone 1750
+5. Transmit Yaesu 1750 tone for 10 s; note the kHz value after "tone 1750.0Hz".
+6. Claremont 6m RX Pi: adjust rxmixerset on [usb1102] until step 5's value / step 3's value = (53.07 TX reading of ref-level-1004Hz-9600.sln) / 4. Repeat step 5 after each change.
+7. In simpleusb-tune-menu press W, then 0.
+
+446.325 LOCAL REPEAT (after its RX, LinkMode=0)
+1. 446.325 Pi: set RFAudioBoost=1 in MMDVM.ini [FM]; sudo systemctl restart mmdvm_uhf
+2. SDR computer: run test_deviation_meter.py --device 0 --freq 441.325M --gain 30 --tone 1000
+3. Transmit HT tone for 10 s; note the kHz value after "tone 1000.0Hz".
+4. SDR computer: run test_deviation_meter.py --device 0 --freq 446.325M --gain 30 --tone 1000
+5. Transmit HT tone for 10 s; note the kHz value after "tone 1000.0Hz".
+6. Adjust RFAudioBoost (whole numbers, restart mmdvm_uhf each time) until step 5's value is 0.8 to 1.2 x step 3's value.

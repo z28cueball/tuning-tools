@@ -15,6 +15,7 @@ What is in it
                         make_step_tones.py, make_ref_tone.py, two_tone_calc.py, two_tone_read.py, usrp_level_stepper.py, usrp_pcap_level.py,
                         usrp_testnode.sh and usrp_testnode.rpt (temporary receive test node 1990)
   rx-working-dir/       RX-INSTRUCTIONS.txt (the receive calibration steps: test node 1990 for every node, 53.07 by ratio) and RESEARCH.txt (the sources and checks behind them)
+                        rx-working-dir/RX-CHEATSHEET.txt is the short RX cheat sheet; RX-INSTRUCTIONS.txt keeps the full steps and the tables
   tones/                reference tones and two-tone files (1004 Hz, 5795 / 9271 / 9600 peak), plus
                         tones/steps-wide/ and tones/steps-narrow/ (stepped tones for hamvoip_step_tones.sh)
 
