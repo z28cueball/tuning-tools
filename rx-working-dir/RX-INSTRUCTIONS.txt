@@ -31,6 +31,12 @@ Node      Pi (HamVOIP, root)    Node#   Input MHz  PL     WN    K      Gain
 444.0     Hartford              597862  449.000    141.3  NARR  3856   RXAudioGain, Hartford Pi
 53.07     see NODE 53.07 at the end
 
+TARGETS
+Node                     Measure (tool, where)                                            Target
+All except 53.07         tone-amp (usrp_pcap_level.py, node's Pi)                          HT tone kHz (test_deviation_meter.py on <Input MHz>) x K (NODE TABLE)
+53.07 (exception)        53.07 tone kHz / 52.070 tone kHz (test_deviation_meter.py, both)  0.937  (53.07 TX reading of ref-level-1004Hz-9600 = 3.748 kHz / 4.000, 2026-12-12)
+446.325 local repeat     446.325 tone kHz / 441.325 tone kHz (test_deviation_meter.py)     0.8 to 1.2
+
 RXAudioGain is in section [FM Network] of MMDVM.ini:
    Norwich Pi    /home/pi/MMDVMHost/MMDVM.ini   restart: systemctl restart mmdvm_vhf
    446.325 Pi    /home/pi/MMDVMHost/MMDVM.ini   restart: sudo systemctl restart mmdvm_uhf
@@ -78,11 +84,8 @@ STEPS (<...> = the node's values from the tables)
    R = the tone-amp of a middle second in the reader (not the first or last second of the tone).
    T = D x K
 7. Change the gain:
-   RXAudioGain: new = old x T / R. Edit the file, then restart (RXAudioGain list).
+   RXAudioGain: Edit the file, then restart (RXAudioGain list).
    rxmixerset: Pi: simpleusb-tune-menu. Press 1, choose <device>. Press 2, type the new value (0-999), press Enter twice.
-      First change: 10% up if R is below T, 10% down if R is above T.
-      After that: new = v1 + (v2 - v1) x (T - R1) / (R2 - R1)
-      (v1, R1 = first value and its R; v2, R2 = latest value and its R)
       146.97: the file's rxmixerset line is commented out; the value in effect is 500.
 8. Repeat steps 6-7 until R is within 1% of T (RXAudioGain) or 2% of T (rxmixerset).
 9. rxmixerset only: in simpleusb-tune-menu press W, then 0. Then:
@@ -103,7 +106,7 @@ STEPS (<...> = the node's values from the tables)
 3. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 446.325M --gain 30 --tone 1000
    Baofeng: hold the tone 10 s. O = the meter's "tone" value (kHz).
    r = O / D
-4. 446.325 Pi: set RFAudioBoost= (section [FM]) to the whole number nearest 1 / r, then
+4. 446.325 Pi: adjust RFAudioBoost= (section [FM]), whole numbers, then
    sudo systemctl restart mmdvm_uhf
 5. Baofeng: hold the tone 10 s. Done when O / D is between 0.8 and 1.2. SDR: Ctrl-C the meter.
 
@@ -114,11 +117,8 @@ NODE 53.07  (receiver 1102, Claremont 6m RX Pi, device [usb1102]; output deviati
 3. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 53.07M --gain 30 --tone 1750
    Yaesu: hold the MONI key (1750 Hz tone) for 10 s. O = the meter's "tone" value (kHz). Ctrl-C the meter.
    r = O / D
-   Target r = (53.07 TX reading of tones/ref-level-1004Hz-9600.sln) / 4.000. Done when r is 0.98 x target to 1.02 x target.
+   target r = 0.937 (TARGETS). Done when r is 0.98 x target to 1.02 x target.
 4. Claremont 6m RX Pi: run simpleusb-tune-menu. Press 1, choose [usb1102]. Press 2, type the new rxmixerset (0-999), press Enter twice.
-   First change: 10% up if r is below target, 10% down if r is above target.
-   After that: new rxmixerset = v1 + (v2 - v1) x (target - r1) / (r2 - r1)
-   (v1, r1 = first value and its r; v2, r2 = latest value and its r)
 5. Repeat steps 3-4 until r is in range.
 6. Repeat step 2. D must be within 1% of the first D (if not, recompute r with the average D and repeat from step 4).
 7. Claremont 6m RX Pi: in simpleusb-tune-menu press W, then 0. Then:
