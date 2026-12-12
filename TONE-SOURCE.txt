@@ -29,18 +29,20 @@ Frequency-correction factors
   the Pis].
 
   Tone        MMDVM node, DeEmphasis=1      USB node, via the USRP capture        USB node, RF ratio (output / input),
-              (MMDVM-RX-steps.txt)          (1301, 1302: deemphasis=no)           emphasis matched end to end
-                                                                                   146.97 (yes/yes)   224.06, 53.07 (no/no)
-  1004 Hz     1.000                         1.000                                  1.000              1.000
-  1000 Hz     1.004                         1.000                                  1.000              1.000
-  1750 Hz     0.495                         1.03                                   1.004              0.976
-  941 Hz DTMF 1.071                         not usable (DTMF is muted, below)      not usable         not usable
+              (MMDVM-RX-steps.txt)          (1301, 1302: deemphasis=no)           end to end
+                                                                                   146.97      224.06      53.07
+  1004 Hz     1.000                         1.000                                  1.000       1.000       1.000
+  1000 Hz     1.004                         1.000                                  1.000       1.000       1.000
+  1750 Hz     0.495                         1.03                                   1.032       1.027       1.003
+  941 Hz DTMF 1.071                         not usable (DTMF is muted, below)      not usable (DTMF is muted on the USB nodes)
 
   Notes:
   - MMDVM column: the receive chain with DeEmphasis=1 reads a 1750 Hz tone about half as loud as 1004 Hz at the same deviation. With
     DeEmphasis=0 the 1750 Hz factor would be 0.962, but every MMDVM node runs DeEmphasis=1.
-  - The USB RF-ratio columns apply to the ratio output deviation / input deviation measured at that tone frequency; the node's receive
-    and transmit emphasis settings cancel when they match the radios' wiring.
+  - The USB RF-ratio columns apply to the ratio output deviation / input deviation measured at that tone frequency. They include the
+    receive path (48 kHz FIR, plfilter and deemphasis) and the transmit path (preemphasis, 6x hold and FIR) of each node, as set in its
+    simpleusb.conf: 146.97 plfilter=no deemphasis=yes preemphasis=yes; 224.06 plfilter=yes deemphasis=no preemphasis=no; 53.07 receiver 1102
+    plfilter=no deemphasis=no, transmitter 403982 preemphasis not set (= no).
   - Any other frequency: compute it with tools/two_tone_calc.py before using it.
 
 DTMF cannot be the source on the USB nodes

@@ -13,6 +13,7 @@ What is in it
                         programs that draw them and the tables PDF (see "Rebuilding the PDFs")
   tools/                test_deviation_meter.py (live FM deviation meter; test_deviation_meter.README.txt), hamvoip_step_tones.sh,
                         make_step_tones.py, make_ref_tone.py, two_tone_calc.py, two_tone_read.py, usrp_level_stepper.py, usrp_pcap_level.py
+  rx-working-dir/       RX-INSTRUCTIONS.txt (short receive calibration steps, one block per node) and RESEARCH.txt (the sources and checks behind them)
   tones/                reference tones and two-tone files (1004 Hz, 5795 / 9271 / 9600 peak), plus
                         tones/steps-wide/ and tones/steps-narrow/ (stepped tones for hamvoip_step_tones.sh)
 
