@@ -27,7 +27,7 @@ Node      Pi (HamVOIP, root)    Node#   Input MHz  PL     WN    K      Gain
 1302      Claremont 6m RX       1302    144.530    97.4   NARR  3840   rxmixerset, device [usb1302]
 145.13    Norwich               597860  144.530    100.0  NARR  3856   RXAudioGain, Norwich Pi
 446.325   Claremont analog hub  403983  441.325    97.4   NARR  3856   RXAudioGain, 446.325 Pi
-147.42    Claremont 6m RX       403984  147.420    97.4   NARR  3856   RXAudioGain, 147.42 Pi
+147.42    Claremont 6m RX       403984  147.420    97.4   WIDE  2410   RXAudioGain, 147.42 Pi
 444.0     Hartford              597862  449.000    141.3  NARR  3856   RXAudioGain, Hartford Pi
 53.07     see NODE 53.07 at the end
 

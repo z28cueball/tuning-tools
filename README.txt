@@ -20,7 +20,7 @@ What is in it
                         tones/steps-wide/ and tones/steps-narrow/ (stepped tones for hamvoip_step_tones.sh)
 
 How the nodes are calibrated now
-  Widths: narrow 2.5 kHz = 446.325, 147.42, 444.0, 145.13 and their remote receivers 1301 and 1302. Wide 4.0 kHz = 146.97, 224.06, 53.07 (TX 403982, RX 1102).
+  Widths: narrow 2.5 kHz = 446.325, 444.0, 145.13 and their remote receivers 1301 and 1302. Wide 4.0 kHz = 146.97, 224.06, 53.07 (TX 403982, RX 1102), 147.42 (radio is wide; TX held at narrow 2.5 kHz, level 43, because deviation clips at 2.93 kHz - 2026-12-12, on-site fix).
   Reference: a 1004 Hz tone at 9600 peak in HamVOIP = the node's target deviation. A 1004 Hz tone at the carrier null is 2.404826 x 1004 Hz = 2.414 kHz deviation.
   Transmit: the MMDVM FMTXLevel is set with MMDVMCal and the SDR carrier null; everything else is read with tools/test_deviation_meter.py (the reference file reads 2.414 kHz, the 9600 file reads the target).
   The step-tone ladders and the live stepper stay in use for the MMDVM TXAudioGain trim.

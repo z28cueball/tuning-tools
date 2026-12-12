@@ -1,6 +1,6 @@
 QUICK REFERENCE - one line per step; the full steps, commands and background are in the four step files (same numbering) and TONE-SOURCE.txt
 Files: the tools and tones are in one git repository. Clone it on the node Pi with git clone https://github.com/z28cueball/tuning-tools.git; update later with git pull in the clone folder.
-Widths: narrow 2.5 kHz = 446.325, 147.42, 444.0, 145.13, 1301, 1302. Wide 4.0 kHz = 146.97, 224.06, 53.07 (TX 403982 and RX 1102).
+Widths: narrow 2.5 kHz = 446.325, 444.0, 145.13, 1301, 1302. Wide 4.0 kHz = 146.97, 224.06, 53.07 (TX 403982 and RX 1102), 147.42 (radio is wide; TX held at narrow 2.5 kHz, level 43, because deviation clips at 2.93 kHz - 2026-12-12, on-site fix).
 Meter: python3 tools/test_deviation_meter.py --device 0 --freq <MHz>M --gain 30. A 1004 Hz tone at the carrier null reads 2.414 kHz; tones/ref-level-1004Hz-9600.sln reads the target (2.500 narrow, 4.000 wide).
 
 MMDVM TX (MMDVM-TX-steps.txt)
