@@ -1,3 +1,5 @@
+NOTE 2026-12-12: the receive calibration is now rx-working-dir/RX-INSTRUCTIONS.txt (USRP test node 1990 for every node except 53.07). Where this file differs, RX-INSTRUCTIONS.txt is right.
+
 MMDVM RX - steps for the analog FM nodes on MMDVM boards (radio -> MMDVM board -> MMDVMHost -> HamVOIP)
 
 Applies to: 446.325, 147.42, 444.0 and 145.13 - all four narrow, target 2.5 kHz (a wide node would use 4.0 kHz: see the parenthetical at the end of each node block).

@@ -19,7 +19,7 @@ MMDVM TX (MMDVM-TX-steps.txt)
 13) set CTCSSLevel= in [FM] (one line; 7 on all four nodes); read the meter's PL column with the 9600 file; new = old x wanted / read
 14) record FMTXLevel=, ExtAudioBoost=, TXAudioGain=, PreEmphasis=, CTCSSLevel= from MMDVM.ini
 
-MMDVM RX (MMDVM-RX-steps.txt)
+MMDVM RX (MMDVM-RX-steps.txt) - replaced by rx-working-dir/RX-INSTRUCTIONS.txt (test node 1990); kept for reference
 R) requirements first: MaxDevLevel=0 in [FM] on every MMDVM node, exactly one CTCSSLevel= line, DeEmphasis=1 in [FM Network]
 1) set RXAudioGain=1.0 in MMDVM.ini [FM Network]; restart MMDVMHost
 2) optional two-tone check: tools/two_tone_read.py rx-dev mmdvm <P504> <P2016> <D504> <D2016> (peaks from tools/usrp_pcap_level.py --tone 504 --tone 2016)
@@ -38,7 +38,7 @@ USB TX (USB-TX-steps.txt)
 5) confirm tones/ref-level-1004Hz-9600.sln reads 4.000 kHz (146.97 accepted at 3.43 kHz = 0.857 x); record both readings
 6) check txdsplvl= is still in simpleusb_tune_<device>.conf after the save; record preemphasis=, txmixaset=, txmixbset=, txdsplvl=
 
-USB RX (USB-RX-steps.txt)
+USB RX (USB-RX-steps.txt) - replaced by rx-working-dir/RX-INSTRUCTIONS.txt (test node 1990; 53.07 keeps the ratio method); kept for reference
 1) optional emphasis check: ratio O / D at 504 Hz and at 2016 Hz must agree within 10 % (else check deemphasis=)
 2) 146.97, 224.06, 53.07: meter on the receiver's input frequency reads D (chosen tone source), then on the node's output frequency reads O, then D again
 3) target ratio g = the node's transmit factor f_tx: 146.97 0.86, 224.06 0.99, 53.07 = its 9600-file reading / 4.0 (1.00 if 4.000)

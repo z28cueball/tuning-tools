@@ -12,8 +12,9 @@ What is in it
                         usb-rx-chain, each as a simple overview and a -detailed version. diagrams/src/ holds the Python
                         programs that draw them and the tables PDF (see "Rebuilding the PDFs")
   tools/                test_deviation_meter.py (live FM deviation meter; test_deviation_meter.README.txt), hamvoip_step_tones.sh,
-                        make_step_tones.py, make_ref_tone.py, two_tone_calc.py, two_tone_read.py, usrp_level_stepper.py, usrp_pcap_level.py
-  rx-working-dir/       RX-INSTRUCTIONS.txt (short receive calibration steps, one block per node) and RESEARCH.txt (the sources and checks behind them)
+                        make_step_tones.py, make_ref_tone.py, two_tone_calc.py, two_tone_read.py, usrp_level_stepper.py, usrp_pcap_level.py,
+                        usrp_testnode.sh and usrp_testnode.rpt (temporary receive test node 1990)
+  rx-working-dir/       RX-INSTRUCTIONS.txt (the receive calibration steps: test node 1990 for every node, 53.07 by ratio) and RESEARCH.txt (the sources and checks behind them)
   tones/                reference tones and two-tone files (1004 Hz, 5795 / 9271 / 9600 peak), plus
                         tones/steps-wide/ and tones/steps-narrow/ (stepped tones for hamvoip_step_tones.sh)
 
@@ -22,7 +23,7 @@ How the nodes are calibrated now
   Reference: a 1004 Hz tone at 9600 peak in HamVOIP = the node's target deviation. A 1004 Hz tone at the carrier null is 2.404826 x 1004 Hz = 2.414 kHz deviation.
   Transmit: the MMDVM FMTXLevel is set with MMDVMCal and the SDR carrier null; everything else is read with tools/test_deviation_meter.py (the reference file reads 2.414 kHz, the 9600 file reads the target).
   The step-tone ladders and the live stepper stay in use for the MMDVM TXAudioGain trim.
-  Receive: a tone of known, measured deviation from "the chosen tone source" (TONE-SOURCE.txt) is sent on the node's input frequency. The USB repeat nodes are read with the meter on the input and the output (ratio), the MMDVM nodes and 1301 / 1302 with tcpdump and tools/usrp_pcap_level.py. DTMF is not used on the USB nodes.
+  Receive: rx-working-dir/RX-INSTRUCTIONS.txt. The HT's 1000 Hz tone deviation D is read with the meter; the node is linked to test node 1990 on its own Pi and tools/usrp_pcap_level.py --listen 34090 reads the level R; the RX gain is set until R = D x K. 53.07 (6 m, 1750 Hz only) keeps the ratio method. DTMF is not used on the USB nodes.
   Requirements before receive work on the MMDVM nodes: MaxDevLevel=0 in [FM] and exactly one CTCSSLevel= line.
 
 Get it onto a Pi, and update it later
@@ -61,4 +62,4 @@ Secrets
   passwords or tokens to it (this repository is public).
 
 Background processes
-  None of the tools leaves anything running after it finishes (Python may leave __pycache__ folders, which .gitignore excludes from git). hamvoip_step_tones.sh does not drop or relink links; it prints those commands. test_deviation_meter.py runs rtl_fm as a child process and stops it when you press Ctrl-C.
+  None of the tools leaves anything running after it finishes (Python may leave __pycache__ folders, which .gitignore excludes from git). hamvoip_step_tones.sh does not drop or relink links; it prints those commands. usrp_testnode.sh starts nothing; test node 1990 is part of Asterisk until "usrp_testnode.sh remove". usrp_pcap_level.py --listen runs until Ctrl-C. test_deviation_meter.py runs rtl_fm as a child process and stops it when you press Ctrl-C.

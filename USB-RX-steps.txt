@@ -1,3 +1,5 @@
+NOTE 2026-12-12: the receive calibration is now rx-working-dir/RX-INSTRUCTIONS.txt (USRP test node 1990 for every node except 53.07). Where this file differs, RX-INSTRUCTIONS.txt is right.
+
 USB RX - steps for the simpleusb (HamVOIP) analog FM receivers (radio -> CM108 USB interface -> HamVOIP)
 
 Applies to: 146.97 (node 597861), 224.06 (node 403981), 53.07 RX (node 1102) - wide, target 4.0 kHz - and 145.13's remote receivers 1301 and 1302 - narrow, target 2.5 kHz (they must match 145.13's transmitter, which is narrow).

@@ -1,147 +1,168 @@
-RESEARCH - everything behind RX-INSTRUCTIONS.txt (revised 2026-12-11 after Rob's answers; see section 10)
-Every step in RX-INSTRUCTIONS.txt matches a fact below. Nothing here goes in the instructions. No passwords or secrets are quoted; grab files are cited by path and line only.
-Repo state used: /workspace/audio-cal-repo at df25635 when first written; the revision in section 10 was made on top of df25635. Grab = /workspace/calreview/grab-20261211/configs-20261211-1551/.
+RESEARCH - everything behind rx-working-dir/RX-INSTRUCTIONS.txt (USRP test-node method, written 2026-12-12)
+Every step in RX-INSTRUCTIONS.txt matches a fact below. Nothing here goes in the instructions. No passwords or secrets are quoted.
+Grab = /workspace/calreview/grab-20261211/configs-20261211-1551/ (2026-12-11 15:51 config grab, kept outside the repository).
+Source = HamVOIP archive RPi2_Allstar_V1.0 (/workspace/audio-level-research/src/hamvoip-archive/RPi2_Allstar_V1.0/utils/asterisk):
+apps/app_rpt.c, channels/chan_usrp.c, main/config.c. Rob's nodes run the HamVOIP 2022-01-22 build, whose source is not public:
+every source fact below is from the archive and is an INFERENCE for the 2022 build.
+MMDVM firmware = /workspace/audio-level-research/src/MMDVM (commit 1a3b2ec), FM.cpp.
+Earlier research (tone radios, manuals, factor functions, MMDVM.ini paths, simpleusb-tune-menu) is in the previous version of this file,
+git history of this repository (commit 8f15f92, rx-working-dir/RESEARCH.txt); the parts still used are repeated here.
 
-1. SOURCES READ
-  Downloaded manuals (text-extracted with pdftotext), kept in /home/box/agent-data/calreview/radio-manuals/:
-   vx7r.pdf       Yaesu VX-7R Operating Manual, 104 pp, https://archive.org/download/manuallib-id-1933381/1933381.pdf
-   vx8dr.pdf      Yaesu VX-8DR Operating Manual, 176 pp, https://archive.org/download/manuallib-id-2061392/2061392.pdf
-   uv82x3.pdf     Baofeng UV-82X3 User Manual (2020-12-04), https://radioddity.s3.amazonaws.com/UV-82X3%20%20User%20Manual_20201204.pdf
-   uv5x3.pdf      BTECH/Baofeng Tech UV-5X3 User Manual, https://baofengtech.com/wp-content/uploads/2020/09/uv-5x3-manual.pdf
-   atd868_users.pdf  AnyTone AT-D868UV Operating Manual A1.170828, https://www.csi-radios.com/content/support/AnyTone/AT-D868UV/AT-D868%20Users%20Manual.pdf
-   atd868_cps.pdf    AnyTone AT-D868UV Programming (CPS) Guide, https://www.csi-radios.com/content/support/AnyTone/AT-D868UV/AT-D868UV%20Programming%20Guide.pdf
-  Page numbers below are the printed page numbers; "pdf" is the PDF page index.
-  Secondary pages (search-result text only, not the manual itself): VX-8R specifications and general description (manualslib.com/manual/609120 and a manualsonline VX-8R page, spec page printed 167); VX-8GR/GE specification summaries (manualslib Yaesu VX-8GR/GE; "USA TX: 144-148 / 430-450 MHz"); BF-R3 product pages (baofengradio.com/products/bf-r3; baofengradio.eu BF-R3: "136-174 & 220-260 & 400-520 MHz", "1750Hz Brust Tone"); ManualsLib BF-R3 manual listing ("1000Hz, 1450Hz, 1750Hz Tone-Burst" in its contents). The BF-R3 and UV-5RIII manuals themselves could not be fetched (HTTP 403), so their tone keys are NOT verified.
+1. DECISION: IS THE TEST-NODE METHOD AS ACCURATE OR BETTER?
+  Method: meter reads D on the HT's signal; the node under test is monitor-linked to test node 1990 on the same Pi; 1990's USRP channel
+  sends the node's audio to 127.0.0.1:34090, where tools/usrp_pcap_level.py --listen reads R; the node's RX gain is set until R = D x K.
+  Per node, compared with the previous plan:
+   146.97, 224.06 (previous: RF ratio O/D on input and output with one dongle): better. One meter reading instead of two with a retune,
+     no dependence on the TX calibration (Rob, [pt1226u] item 5, wants RX independent of TX), digital reading of R.
+   1301, 1302 (previous: capture of 597860 -> MMDVMHost on the Norwich Pi): same or better. Same kind of path (simpleusb -> app_rpt ->
+     IAX link -> app_rpt -> chan_usrp), but direct: no other receiver can add to the audio, so the other monitor link no longer has to be dropped.
+   446.325, 147.42, 444.0, 145.13 (previous: tcpdump of the node's own MMDVMHost -> HamVOIP USRP port, no codec): equal within 0.6 %.
+     The new path adds one IAX link inside the Pi, so one codec pass (section 5). Measured codec error on a 1000 Hz tone: ulaw -0.25 %
+     (up to +/-0.6 % only for a tone at exactly 1000.0 Hz), g726 32 kbit/s 0.02 % or less, gsm 0.2 % or less. The stop band is 1 %.
+     If Rob ever wants the codec-free reading, usrp_pcap_level.py still reads a tcpdump capture of the node's own port (pcap mode kept).
+   53.07 (receiver 1102): NOT better, so it stays on the ratio method (section 9).
 
-2. PER-RADIO FINDINGS
-  Common result: none of the six manuals has a test-tone or calibration-tone function (grep "test tone|calibration tone|continuous tone" found only the CTCSS definition in the Yaesu manuals). The only steady single tones are the tone-burst keys below. None of the manuals states a time limit on a held burst, and none says whether CTCSS stays on during the burst.
+2. TEST NODE: OPTIONS EVALUATED
+  (a) Existing USRP-only nodes (grab rpt.conf and /workspace/hamdocs/work-docs/ports.csv):
+     Claremont analog hub Pi (224.06 Pi; also where 446.325's HamVOIP node lives):
+       403983 USRP/192.168.1.3:34006:32006 = MMDVMHost on the 446.325 Pi -> would transmit the tone on 446.325.
+       1011 USRP/127.0.0.1:34001:32001 = Analog_Bridge (DMR) -> MMDVM_Bridge -> BrandMeister BM3102 -> tone goes onto DMR.
+       1042 USRP/127.0.0.1:34002:32002 = Analog_Bridge2 (P25) -> P25 gateway/reflector -> tone goes onto P25.
+     Claremont 6m RX Pi (53.07 RX Pi): 403984 USRP/192.168.1.100:34042:32042 = MMDVMHost on the 147.42 Pi -> transmits on 147.42.
+     446.325 Pi: runs MMDVMHost only, no Asterisk (grab has no etc/asterisk for it).
+     Hartford 597862 and Norwich 597860: USRP to the local MMDVMHost -> transmit on 444.0 / 145.13.
+     Every existing USRP-only node feeds a transmitter or a digital network, its port is already used by the far end (the reader cannot
+     listen there; only tcpdump works), and other traffic on that node mixes into the reading. Rejected.
+  (b) Dedicated test node (chosen): node 1990, rxchannel USRP/127.0.0.1:34090:32090, duplex=0, nothing listening except the reader.
+     Invented values: node 1990 and ports 34090/32090. Checked unused: grep of the whole grab finds no 1990, 34090 or 32090; 1999 was
+     rejected because the stock HamVOIP rpt.conf/extensions.conf comments use 1999 as the "second node" placeholder (Tunbridge rpt.conf
+     lines 22-32, extensions.conf line 14).
+     Why one per Pi instead of one central test node: app_rpt rejects an incoming link from a node it cannot look up ("Reported node %s
+     cannot be found", app_rpt.c:22690) and checks the caller's IP (22710-22748). A central private node would need a [nodes] line on every
+     other Pi. A test node on the same Pi needs only its own [nodes] line with ",NONE" (no IP check) and links over 127.0.0.1 like the
+     existing local nodes ([nodes] 1102 = radio@127.0.0.1/1102,NONE and so on).
+     Pis that need it: Tunbridge (597861), Claremont analog hub (403981, 403983), Claremont 6m RX (1302, 403984), Hartford (1301, 597862),
+     Norwich (597860). The node under test is always in that Pi's [nodes] stanza (grab, end of each rpt.conf).
 
-  Yaesu VX-7R (US version)
-   TX: 50-54, 144-148, 222-225 (0.3 W), 430-450 MHz (specs, p.98 and p.99, pdf 100-101: "Tx: 50-54 MHz; 144-146 MHz or 144-148 MHz; 222-225 MHz (MAIN, USA version); 430-440 MHz or 430-450 MHz"; 220 power 0.3 W). 6 m: yes. 220: yes (main band only).
-   Tone: 1750 Hz only. The MONI key on the US version is squelch-override by default (keypad table p.5, pdf 7); T-CAL is selected in the Set mode: F/W then 0 (SET) -> Misc Setup #3 MON/T-CAL -> T-CALL -> PTT to save (Tone Calling p.34, pdf 36; item description p.93, pdf 95). Then "press and hold in the MONI key for the amount of time specified by the repeater owner/operator. The transmitter will automatically be activated, and a 1750-Hz audio tone will be superimposed on the carrier." (p.34). So the tone and the transmitter run while MONI is held; the limit is the TOT (default OFF, p.42, Save Modes #4).
-   Key names: the manual prints key icons, not text. "F/W" and "0 (SET)" were read from the icons on pdf 7 and 36 (page images checked).
-  Yaesu VX-8R / VX-8DR (US version)
-   TX (VX-8DR specs p.168, pdf 170): 50-54 or 50-52, 144-146 or 144-148, 222-225 "(USA version only)", 430-440 or 430-450 MHz; 1.5 W on 222 (p.169). 6 m: yes. 220: yes (US only). The VX-8R (secondary page): "5 Watts on 50/144/430 MHz plus 1.5 Watt on 222 MHz (USA version)". VX-8GR/GE: US TX 144-148 and 430-450 only (secondary): no 6 m, no 220 - cannot be the 6 m or 220 source.
-   Tone: 1750 Hz only. VX-8DR Tone Calling p.45 (pdf 47): hold MENU 1 s for Set Mode, Item 61 MONI/T-CALL, press MENU briefly, dial to T-CALL, press PTT; then hold the MONI/T-CALL key (same wording as the VX-7R). Item description p.152 (pdf 154). TOT default OFF (p.127, Set Mode item 102). The VX-8R manual itself was not downloaded; the item number 61 is verified for the VX-8DR only (the instruction names the item label "MONI/T-CALL" as well).
-  Baofeng UV-82X3 (tri-band)
-   TX: 144-148 / 222-225 / 420-450 MHz (Appendix C p.75, pdf 82). 6 m: no. 220: yes.
-   Tone: 1000 / 1450 / 1750 / 2100 Hz selectable in menu 41 R-TONE, 1000 HZ [0] | 1450 HZ [1] | 1750 HZ [2] | 2100 HZ [3] (Appendix B p.74, pdf 81); sent by pressing the [F] side key while holding PTT (Tone-burst p.46, pdf 53: "press the [F] key while holding down the PTT. No further configuration required"; p.74: "pressing the [F] side key while the [PTT] button is also pressed"). The [F] key is the alarm side key (p.18/pdf 25: "Press and hold [F] to activate the alarm function"). The procedure text on p.46 names the wrong menu ("receiver DCS"); menu 41 R-TONE (p.74) is the one used.
-   Other menus used: 13 T-CTCS (p.43 text "menus 11 R-CTCS and 13 T-CTCS", pdf 50; table p.68), 5 WN (W/N, table p.66: WIDE / NARR [1]), 9 TOT 15-600 s in 15 s steps (table p.67). DTMF: press keys while holding PTT (p.41, pdf 48) - not used.
-  Baofeng/BTECH UV-5X3 (tri-band)
-   TX: 144-148 / 222-225 / 420-450 MHz (Appendix C p.78, pdf 85: "144-148MHz (Rx/Tx), 222-225MHz (Rx/Tx), 420-450MHz (Rx/Tx)"). 6 m: no (65-108 MHz RX only). 220: yes.
-   Tone: no setup. "PTT + CALL = 1000 Hz, PTT + VFO/MR = 1450 Hz, PTT + A/B = 1750 Hz, PTT + BAND = 2100 Hz" (p.48, pdf 55; key names read from the icons on the page image). Menus: 5 WN WIDE [0] / NARR [1] (p.69), 9 TOT 15-600 s (p.70), 13 T-CTCS (p.71), 2 TXP (p.68).
-  Baofeng BF-R3 / UV-5RIII (other possible "tri-band")
-   Spec on product pages: 136-174 / 220-260 / 400-520 MHz (these list the radio's range; the TX limits are not in a manual I could read). 1750 Hz burst is listed. Key assignment and selectable tones NOT verified (manual not fetchable). If Rob's radio is one of these, the tone key must be checked on the radio; the instructions cover only the UV-5X3 and UV-82X3.
-  AnyTone AT-D868UV
-   TX/RX: 136-174 MHz and 400-480 MHz (Specifications p.37, pdf 44). 6 m: no. 220: no.
-   Tone: TBST, selectable 1000 / 1450 / 1750 / 2100 Hz in menu (17) TBST Sel (p.25, pdf 32); the TBST function is assigned to a programmable key (PF1/PF2/PF3, P1/P2) in the CPS (Programmed Key list p.11, pdf 18: "TBST: In Analog mode, send the tone pulse frequency signal to active the repeater"). The CPS guide (pdf 16, "TBST: Tone Pulse Freq. Selection ... push the PTT + PF1 key below the PTT together to send tone"). Burst length is not documented (it is called a "tone pulse"), so a steady 10 s tone is not confirmed.
-   Not used in the draft because it needs a CPS write to assign the key and covers only 2 m and 70 cm, which the Baofeng also covers with a documented 1000 Hz tone.
+3. TEST NODE CONFIG AND LOADING
+  tools/usrp_testnode.rpt (4 lines; named .rpt because the repository .gitignore excludes *.conf):
+     1990 = radio@127.0.0.1/1990,NONE      <- lands in [nodes]
+     [1990]
+     rxchannel = USRP/127.0.0.1:34090:32090
+     duplex = 0
+  Where it goes: /etc/asterisk/custom/rpt.conf. Every Pi's rpt.conf ends with "#includeifexists custom/rpt.conf" right after the [nodes]
+     entries (grab: 6m RX line 686, analog hub 690, Hartford 218, Norwich 195, Tunbridge 571). config.c:714 accepts includeifexists, and
+     config.c:837 starts an included file in the current category, so the first line becomes a [nodes] entry. grab-configs.sh (hamdocs
+     line 67) collects ?/etc/asterisk/custom/rpt.conf if present; the grab has none, so the file did not exist on 2026-12-11.
+  tools/usrp_testnode.sh add|remove: add refuses if custom/rpt.conf exists with other contents or if the include line is not inside
+     [nodes]; copies the file; "rpt reload"; lists local nodes. remove deletes the file only if it is the test node file; "rpt reload".
+     Tested on the box against copies of all five grab rpt.conf files with a stub asterisk command (add, add again, remove; refusal cases).
+  rpt reload adds and removes nodes without restarting Asterisk: reload() (app_rpt.c:25238-25320) adds new node sections and marks
+     missing ones deleted; rpt_master starts a thread for a node whose rpt_thread is NULL and skips deleted nodes (22028-22066).
+     CLI "rpt reload" and "rpt localnodes" exist (app_rpt.c:1941, 1949).
+  Settings: duplex must be set because the default is 2 (app_rpt.c:5996). No idrecording, so no ID is ever sent (p.ident stays NULL,
+     5964-5965; ID code checks p.ident, 8911). linkmongain not set (default "0.0" dB = 1.0, app_rpt.c:316, 6148-6150).
+  Background processes: none started by the script. Node 1990 is part of Asterisk (no separate process) until "remove". The reader and
+     the meter run in the foreground until Ctrl-C; the meter's rtl_fm child stops with it.
 
-3. TONE CHOICE PER NODE
-  Rule: pick a tone whose frequency is 1000 Hz where possible (correction factor 1.000 or 1.004, see section 4), and use 1750 Hz only where no other radio transmits on the band.
-  Node (input)                 Radio     Tone     Why
-  446.325 (441.325, no PL)     Baofeng   1000 Hz  UV-5X3 / UV-82X3 TX 420-450 covers 441.325
-  147.42  (147.420, PL 97.4)   Baofeng   1000 Hz  TX 144-148
-  444.0   (449.000, PL 141.3)  Baofeng   1000 Hz  TX 420-450 covers 449.000
-  145.13  (144.530, PL 100.0)  Baofeng   1000 Hz  TX 144-148
-  146.97  (146.370, PL 100.0)  Baofeng   1000 Hz  TX 144-148
-  224.06  (222.460, PL 97.4)   Baofeng   1000 Hz  only a tri-band Baofeng or the Yaesu reach 222-225; 1000 Hz exists only on the Baofeng
-  53.07   (52.070, PL 97.4)    Yaesu     1750 Hz  only the Yaesu transmits on 6 m; its only tone is 1750 Hz
-  1301, 1302 (144.530)         Baofeng   1000 Hz  TX 144-148
-  The AnyTone could replace the Baofeng on 2 m and 70 cm (TBST = 1000 Hz). DTMF is not used: it is muted on every USB node (TONE-SOURCE.txt in the repo, ASL1/ASL3/HamVOIP-archive source) and gives a 1.071 factor on the MMDVM nodes with no benefit.
+4. LINK, AUDIO PATH AND THE READING
+  Link command: "rpt cmd <node> <action> <index> <arg>" needs exactly 6 words (rpt_do_cmd, argc != 6 -> usage); param = "<index>,<arg>",
+     digits = <arg>. "rpt cmd 1990 ilink 2 <node>" = function_ilink case 2, monitor link (11675); "ilink 1 <node>" = link off (11624).
+     Monitor: 1990 receives the node's audio and sends nothing back. No [functions] stanza is needed for rpt cmd.
+  What 1990 receives: the node's conference audio = its own receiver plus audio from its transceive links and from links it monitors
+     (inference from the app_rpt conference design). Therefore on 145.13 (597860) the monitor links from 1301/1302 (startup_macro
+     *721301 *721302, Norwich rpt.conf line 81) must be dropped, because both receivers are on 144.530 and would add to the tone.
+     1301 and 1302 have no outgoing links of their own (597860 monitors them), so linking 1990 to 1301 or 1302 reads that receiver alone.
+     Other network traffic during a reading shows as an unsteady tone-amp; read a steady middle second.
+  Gain on the way: link audio into 1990 is multiplied only for echolink (erxgain), tlb (trxgain) or linkmongain (app_rpt.c:21296-21313);
+     none applies. chan_usrp sends the samples unchanged (usrp_xwrite, chan_usrp.c:457-570).
+  Does 1990 send when nobody listens? Yes. 1990 keys its TX when link audio arrives (totx includes remrx, app_rpt.c:19696; duplex 0 blocks
+     TX only while its own receiver is keyed, 19726, and 1990's receiver never keys). chan_usrp then sendto()s every 20 ms frame to
+     127.0.0.1:34090 with no handshake (chan_usrp.c:557-568). The socket is not connect()ed (only socket/bind, 256-270), and Linux does
+     not report "port unreachable" to an unconnected UDP socket: box test, 50 of 50 sendto() calls to a closed 127.0.0.1 port succeeded.
+     tcpdump on "-i any" or "-i lo" would also see them (same packets). The reader's --listen mode needs no tcpdump and no root.
+  Ports: chan_usrp binds its own receive port 32090 to 127.0.0.1 only, because the far end is 127.x (chan_usrp.c:262-266); hisip:hisport:myport
+     order from chan_usrp.c:229-251. Nothing outside the Pi can reach the test node.
+  Reader: tools/usrp_pcap_level.py --listen 34090 --tone 1000 binds 127.0.0.1:34090, collects USRP voice frames (type 0, 32-byte header),
+     prints one line per second: second, peak, tone-Hz, tone-amp (amplitude: a 9600-peak sine reads 9600). The first and last second of a
+     tone are partial; the instruction says a middle second. Tested on the box: synthetic USRP packets 999.6 Hz / 9600 peak read
+     9596.5-9600.9; the pcap mode gives the same numbers as the previous version on a synthetic capture (1000.3 Hz / 7000: 6999.5, 6999.8, 7000.8).
+     The DFT search was changed from 61 trig sums to a 0.5 Hz coarse plus 0.1 Hz fine search with complex rotation (same result, faster on a Pi).
 
-4. CORRECTION FACTORS (tools/two_tone_calc.py functions; script /home/box/agent-data/calreview/rx-instructions-draft/factors.py)
-  Meaning: the factor is the level a tone of the same deviation shows after the receive path (and, for the USB ratio nodes, the transmit path), relative to 1004 Hz.
-  Results (python3 factors.py):
-   chain                                                   941 Hz  1000 Hz  1336 Hz  1750 Hz
-   MMDVM RX, DeEmphasis=1 (FW bandpass x host bandpass x host de-emphasis)    1.0706  1.0043  0.7146  0.4950
-   146.97 O/D: rx plfilter=no deemph=yes, tx preemph=yes   0.9931  0.9996  1.0245  1.0319
-   224.06 O/D: rx plfilter=yes deemph=no, tx preemph=no    0.9950  0.9997  1.0205  1.0271
-   53.07  O/D: rx 1102 plfilter=no deemph=no, tx 1002 preemph=no (default)  0.9987  0.9999  1.0062  1.0033
-   1301/1302 USRP capture: rx plfilter=no deemph=no       0.9978  0.9999  1.0130  1.0283
-  Settings come from the grab: simpleusb.conf [usb] Tunbridge deemphasis=yes preemphasis=yes plfilter=no; [usb1001] plfilter=yes deemphasis=no preemphasis=no (Claremont-Analog-Hub-Pi/etc/asterisk/simpleusb.conf, section at line 3); [usb1102] plfilter=no deemphasis=no preemphasis=no and [usb1302] (Claremont-6m-RX-Pi simpleusb.conf, sections at lines 6 and 66; 1302 and 1301 have no deemphasis or plfilter line, so no); [usb1002] has no preemphasis line (no). DeEmphasis=1 on all four MMDVM nodes (MMDVM.ini [FM Network] DeEmphasis=1: 446.325 line 276, 147.42 line 278, 444.0 line 276, 145.13 line 298).
-  Used in the instructions:
-   MMDVM nodes, 1000 Hz: T = (9600 / 2.5) x 1.0043 x D = 3856.5 x D, written 3856 (error 0.01%).
-   1301 / 1302, 1000 Hz: T = 3840 x 0.9999 x D = 3840 x D.
-   USB ratio nodes at 1000 Hz: factor 0.9996-0.9999, so the target ratio is used unchanged.
-   53.07 at 1750 Hz: factor 1.0033 (0.3%), inside the 2% stop band, so the target is used unchanged.
-  Linearity: RXAudioGain multiplies the sample (FMControl.cpp:115, "float(unpackedSamples[j]) * m_rxAudioGain / 2048.0F", MMDVMHost 05b10ac), so new = old x T / R is exact. Conf.cpp:981-982 reads RXAudioGain as a float; Conf.cpp:846-847 reads RFAudioBoost with atoi (whole numbers only).
-  DISCREPANCY FOUND (repo not changed): TONE-SOURCE.txt in the repo lists the USB RF-ratio factors at 1750 Hz as 1.004 (146.97) and 0.976 (224.06, 53.07). Those values contain only the transmit side (de-emphasis x pre-emphasis x TX hold/FIR = 1.0035; TX hold/FIR alone = 0.9757) and leave out the receive FIR (1.0283 at 1750 Hz) and, for 224.06, the PL high-pass (1.0238). Correct end-to-end values are in the table above (1.032, 1.027, 1.003). At 1000 Hz the difference is under 0.05%, which is why the instructions use 1000 Hz wherever a radio can send it. The USRP-capture column (1.03 at 1750 Hz) was already right.
-  Assumption behind the ratio factors: the receiving radio's discriminator output and the transmitting radio's modulator input are flat (no extra radio-side emphasis). For 1000 Hz this does not matter at the 2% level; for 1750 Hz on 53.07 an emphasis mismatch would move it, and the repo's two-tone check (USB-RX-steps.txt step 1) is the test.
+5. IAX CODEC ON THE LINK
+  The link is an IAX2 call to radio@127.0.0.1. iax.conf [radio] (grab): Tunbridge, 6m RX, Hartford, Norwich allow g726aal2, ilbc, ulaw, gsm
+     with codecpriority=host; the analog hub allows ulaw first. Which codec is chosen is an inference (Asterisk 1.4 picks the callee's first
+     allowed codec that the caller also has): g726aal2 on four Pis, ulaw on the analog hub (224.06, 446.325).
+  Measured on the box (ffmpeg encode/decode, the reader's amplitude estimate, tone 1000.2-1001.3 Hz and 999.4 Hz, 6000 and 9600 peak):
+     ulaw 0.9973-0.9978 (exactly 1000.0 Hz: 0.9941-1.0069); g726 32 kbit/s 0.9998-1.0001; gsm 0.9996-1.0019. ilbc not tested (no encoder
+     here); the previous 1301/1302 method already crossed the same kind of IAX link.
 
-5. TARGETS USED
-  MMDVM nodes (all narrow, 2.5 kHz): a 1004 Hz tone received at target deviation = 9600 peak into HamVOIP (MMDVM-RX-steps.txt, header). So T = 9600 x (D / 2.5) x factor.
-  1301/1302: same principle read at the node 597860 -> MMDVMHost link (port 34003), target 2.5 kHz (they match 145.13's narrow transmitter, decided by Rob).
-  146.97: target ratio 0.857: final TX at txmixaset 999 / txdsplvl 999 reads 3.43 kHz on the 9600 file = 0.857 x 4.0 (USB-TX-steps.txt, 146.97 values; grab Tunbridge-146.97-Pi/etc/asterisk/simpleusb_tune_usb.conf lines 10-11). Stop band 0.840-0.874 = 0.857 +/- 2%.
-  224.06: target ratio 0.992: the 9600 file reads 3.97 kHz = 0.9925 x 4.0 (USB-TX-steps.txt line 13). Stop band 0.972-1.012 = +/- 2%.
-  53.07: target ratio = (9600-file reading on 53.07 TX) / 4.000; no reading is recorded in the repository (USB-TX-steps.txt line 13), so the instruction says to use the reading Rob records. Stop band +/- 2%.
-  RFAudioBoost (446.325 only): the local repeat runs inside the firmware (LinkMode=0, grab 446.325 MMDVM.ini line 188) with RFAudioBoost applied there; RXAudioGain is not in that path. r = O/D with RFAudioBoost=1; the whole number nearest 1/r makes O/D closest to 1.00. The 0.8-1.2 stop band is the worst case of a whole-number step (r = 0.4 -> boost 2 or 3 -> 0.8 or 1.2).
+6. TARGETS (K)
+  Reference: a 1004 Hz tone at the node's standard deviation reads 9600 peak in HamVOIP (2.5 kHz narrow, 4.0 kHz wide; README.txt).
+  T = D x (9600 / standard) x factor(1000 Hz), factor = receive-chain response at 1000 Hz relative to 1004 Hz.
+  Script /home/box/agent-data/calreview/usrp-rx-method/factors_usrp.py (stage functions from tools/two_tone_calc.py):
+     MMDVM DeEmphasis=1 (all four MMDVM.ini [FM Network] DeEmphasis=1)  1000 Hz 1.0043  K = 3840 x 1.0043 = 3856
+     146.97 usb plfilter=no deemphasis=yes                               1000 Hz 1.0033  K = 2400 x 1.0033 = 2408
+     224.06 usb1001 plfilter=yes deemphasis=no                           1000 Hz 0.9996  K = 2399 -> 2400
+     1301 / 1302 plfilter=no deemphasis=no (not set)                     1000 Hz 0.9999  K = 3839 -> 3840
+     1102 (53.07 RX) plfilter=no deemphasis=no                           1000 Hz 0.9999, 1750 Hz 1.0283 (only if the radio audio is flat; section 9)
+  Widths (README.txt, Rob): narrow 446.325, 147.42, 444.0, 145.13, 1301, 1302; wide 146.97, 224.06, 53.07.
+  The 1000 Hz radio-side emphasis (radio audio 1000 vs 1004 Hz) changes the result by under 0.4 % for any emphasis, so the radios' wiring
+     does not matter at 1000 Hz.
+  Stop bands: 1 % for RXAudioGain (continuous, linear: FMControl.cpp:115 in MMDVMHost 05b10ac, new = old x T / R is exact); 2 % for
+     rxmixerset (step size not linear; interpolation as in USB-RX-steps.txt). Unchanged from the previous plan.
 
-6. TOOL FLAGS (verified against the repo copies at df25635)
-  tools/test_deviation_meter.py -h: --device DEVICE, --freq FREQ (example 224.06M), --gain GAIN, --ppm, --tune-offset, --rate, --tone TONE (Hz, default 1004.0), --pl (auto | off | Hz), --window, --log, --print-cmd (argparse at lines 339-350). Commands in the instructions use --device 0 --freq <MHz>M --gain 30 --tone <Hz>; --print-cmd was run for 441.325M/1000 and 53.07M/1750 and produced valid rtl_fm lines. The meter searches the tone within +/-2% or +/-25 Hz of --tone (README), so 1000 and 1750 find the radios' tones.
-  tools/usrp_pcap_level.py: usage "python3 usrp_pcap_level.py [--tone HZ [--tone HZ ...]] <capture.pcap>" (lines 16-26); prints one line per second and direction, "second direction peak tone-Hz tone-amp" (lines 72-83); direction text is "<ip>:<sport> -> :<dport>" (line 70). The pipe "| grep -e second -e '-> :32006'" was run on a test capture: it keeps the header and the lines for that port. -> :<GatewayPort> is the direction INTO HamVOIP (gateway port = the port HamVOIP listens on: rpt.conf rxchannel=USRP/<host>:<txport>:<rxport>; Claremont-Analog-Hub-Pi/etc/asterisk/rpt.conf:296 USRP/192.168.1.3:34006:32006 pairs with 446.325 MMDVM.ini [FM Network] LocalPort=34006 GatewayPort=32006, lines 272/274; Claremont-6m-RX-Pi rpt.conf:461 USRP/192.168.1.100:34042:32042 pairs with 147.42 lines 274/276; Norwich rpt.conf:2 USRP/127.0.0.1:34003:32003 pairs with 145.13 lines 293/296; 444.0 lines 272/274 = 34004/32004).
-  tcpdump: -i any -w /tmp/usrp.pcap udp port A or udp port B (the form in the tool's header comment, line 4); Ctrl-C ends it. -w overwrites the file each time. Linux "any" capture (SLL/SLL2) is supported (usrp_pcap_level.py lines 40-43).
-  No tool changes were needed or made.
+7. LOCAL REPEAT (where it happens and how it is turned off)
+  145.13 and 444.0: the repeater radio repeats internally; MMDVM LinkMode=1 (grab MMDVM.ini Norwich line 197, Hartford line 189), so the
+     MMDVM board only feeds the network. Cannot be turned off from software.
+  147.42: simplex (LinkMode=1, line 190).
+  446.325: repeat in the MMDVM firmware, LinkMode=0 (grab line 188, section [FM] starting line 153). Firmware FM.cpp: samples() calls
+     repeaterSamples() for LinkMode=0 and linkSamples() for LinkMode=1 (FM.cpp:94-99). Both take the RF sample the same way
+     (samples << 8 / rxLevel) and send the network the same blanked, filtered, down-sampled audio (repeaterSamples ~195-200, linkSamples
+     ~335-339); RFAudioBoost is applied after the network tap. So LinkMode=1 stops the local repeat without changing what is measured.
+     Firmware version on the board is not known; 1a3b2ec is the source read.
+  146.97 (597861) and 224.06 (403981): duplex=2, HamVOIP repeats (grab Tunbridge rpt.conf line 117, analog hub line 88).
+     Off: "rpt cmd <node> cop 3 0" -> function_cop case 3 sets txdisable (app_rpt.c:12322-12324); TX is gated by !txdisable (19829),
+     including IDs and network audio. On: "cop 2 0" clears it and queues the "RPTENA" message (12316-12319).
+     Order: txdisable also refuses NEW incoming connections (22520), so the test node must be linked first (instruction step 3 before 4).
+     Link audio from the node to 1990 is not gated by txdisable (no other use of txdisable affects audio: 6663, 6960, 24208, 24598 are
+     status text; 11614, 11988, 12089, 12123 block functions on that node).
+  1301 / 1302: receive only; their audio goes out 145.13 through 597860's monitor links. Off = drop that link (*711301 / *711302),
+     on = *721301 / *721302 (Norwich rpt.conf [functions] 71=ilink,11 and 72=ilink,12, lines 136-137; startup_macro line 81).
+  53.07: 403982 (duplex=2, analog hub line 192) transmits 1102's audio through its monitor link (startup_macro *721102, line 282).
+     Not in the instructions' list because 53.07 still uses the ratio method, which needs the repeat on.
 
-7. FILES, PARAMETERS AND COMMANDS (grab paths relative to configs-20261211-1551/)
-  MMDVM.ini paths and service names:
-   446.325 Pi  Claremont-446.325-Pi/home/pi/MMDVMHost/MMDVM.ini, unit etc/systemd/system/mmdvm_uhf.service (ExecStart=/home/pi/MMDVMHost/MMDVMHost /home/pi/MMDVMHost/MMDVM.ini): systemctl restart mmdvm_uhf. [FM] CTCSSLevel=7 line 178, RFAudioBoost=1 line 194, MaxDevLevel=90 line 195 (grab values; Rob is changing MaxDevLevel to 0 and removing duplicate CTCSSLevel lines now), [FM Network] RXAudioGain=1.0 line 279.
-   147.42 Pi   Claremont-147.42-Pi/home/pi/MMDVMHost/MMDVM.ini, unit mmdvm_vhf.service (same ExecStart form): systemctl restart mmdvm_vhf. CTCSSLevel=7 line 180, MaxDevLevel=90 line 197, AccessMode=1 line 188 (CTCSS 97.4, CTCSSFrequency line 174), RXAudioGain=1.0 line 281.
-   444.0 Pi (Hartford)  Hartford-444-Pi/root/MMDVMHost/MMDVM.ini, unit mmdvm_uhf.service (User=root, ExecStart=/root/MMDVMHost/MMDVMHost /root/MMDVMHost/MMDVM.ini): systemctl restart mmdvm_uhf. CTCSSLevel=7 line 178 AND CTCSSLevel=0 line 179, MaxDevLevel=90 line 196, AccessMode=1 line 187 (CTCSSFrequency=141.3 line 174), RXAudioGain=1.0 line 278.
-   145.13 Norwich Pi  Norwich-145.13-MMDVM-Pi/home/pi/MMDVMHost/MMDVM.ini, unit mmdvm_vhf.service: systemctl restart mmdvm_vhf. MaxDevLevel=0 line 204, AccessMode=0 line 195, RXAudioGain=3.0 line 301, one CTCSSLevel=7 line 187.
-   sudo: the 446.325 and 147.42 Pis log in as user pi (Debian; memory facts), so commands use sudo; the Hartford and Norwich Pis log in as root (HamVOIP), so they do not.
-  The grep in step 1 prints the line numbers and values of exactly the two keys (R1, R2 in MMDVM-RX-steps.txt).
-  Monitor links on 145.13 (Norwich-145.13-ASL-Pi/etc/asterisk/rpt.conf): [functions] 71=ilink,11 disconnect permanently connected link, 72=ilink,12 connect permanent monitor (lines 136-137); startup_macro = *721301 *721302 (line 81); the CLI form "rpt fun <nodename> <command>" (app_rpt.c:1894 in RPi2_Allstar_V1.0, /workspace/audio-level-research/src/hamvoip-archive). So *711301 drops the monitor link to 1301 and *721301 restores it.
-  simpleusb-tune-menu (hamvoip-archive .../utils/asterisk/utils/simpleusb-tune-menu.c, 2015 source): menu text "1) Select USB device" (line 520), "2) Set Rx Voice Level (using display)" (521), "W) Write (Save) Current Parameter Values" (536), "0) Exit Menu"; option 2 prompts "Enter new value (0-999, or CR for none)" (line 398) and loops until Enter on an empty line, which is why "Enter twice". The value applies live ("susb tune menu-support c<value>", line 420); W writes the tune file. The 2022 HamVOIP build's menu is not public; it is assumed the same.
-  Tune files: 146.97 Tunbridge-146.97-Pi/etc/asterisk/simpleusb_tune_usb.conf (line 5 ";rxmixerset=500" commented out, lines 10-11 txmixaset=999 txdsplvl=999); 224.06 Claremont-Analog-Hub-Pi/.../simpleusb_tune_usb1001.conf (rxmixerset=65 line 5); 1102 Claremont-6m-RX-Pi/.../simpleusb_tune_usb1102.conf (rxmixerset=200 line 5, txdsplvl=999 line 8); usb1301 Hartford-444-Pi/.../simpleusb_tune_usb1301.conf (rxmixerset=200 line 5); usb1302 Claremont-6m-RX-Pi/.../simpleusb_tune_usb1302.conf (rxmixerset=200 line 5). Device names in simpleusb.conf: [usb] (Tunbridge), [usb1001], [usb1002] (Claremont analog hub), [usb1102] and [usb1302] (Claremont 6m RX Pi), [usb1301] (Hartford).
-  Why the grep after W: the 2015 source saves only devstr/rxmixerset/txmixaset/txmixbset (USB-TX-steps.txt) so txdsplvl= must be checked; 146.97's file has the rxmixerset line commented out.
-  Node and Pi map: node 403983 = 446.325, 403984 = 147.42, 597862 = 444.0 (Hartford), 597860 = 145.13 (Norwich); 1301 on the Hartford Pi, 1302 and 1102 on the Claremont 6m RX Pi; 403981/403982 on the Claremont analog hub Pi (MMDVM-RX-steps.txt, USB-RX-steps.txt).
+8. FILES, LOGINS, OTHER VALUES (from the previous RESEARCH.txt, unchanged)
+  HamVOIP Pis log in as root (no sudo); 446.325 and 147.42 Pis as pi (sudo).
+  MMDVM.ini and services: Norwich /home/pi/MMDVMHost/MMDVM.ini, mmdvm_vhf; 446.325 Pi /home/pi/MMDVMHost/MMDVM.ini, mmdvm_uhf;
+     147.42 Pi /home/pi/MMDVMHost/MMDVM.ini, mmdvm_vhf; Hartford /root/MMDVMHost/MMDVM.ini, mmdvm_uhf. RXAudioGain in [FM Network]
+     (grab: 446.325 1.0, 147.42 1.0, 444.0 1.0, 145.13 3.0). MaxDevLevel grab: 90 on 446.325, 147.42, 444.0 (the R1 check stays);
+     444.0 has two CTCSSLevel lines (178, 179).
+  Tune files and devices: [usb] Tunbridge simpleusb_tune_usb.conf (rxmixerset line commented out, default 500 in effect, chan_simpleusb
+     archive :1649-1651); [usb1001] 65; [usb1301] 200; [usb1302] 200; [usb1102] 200.
+  simpleusb-tune-menu keys 1, 2, W, 0 and "Enter twice" (simpleusb-tune-menu.c lines 398, 420, 520-536, 2015 source).
+  Input frequencies and PLs: Rob 2026-12-11 and /workspace/hamdocs/work-docs/01-Overview.pdf, 04-Analog-Nodes-and-DTMF.pdf. 446.325
+     PL 97.4: Rob ([pt1226u] item 2: it is supposed to be PL access); the PL does not change the reading (the reader measures the 1000 Hz
+     tone only; 446.325's grab AccessMode=0 opens on carrier anyway).
+  Tool names in the instructions: tools/test_deviation_meter.py (flags verified at df25635: --device --freq --gain --tone),
+     tools/usrp_pcap_level.py (--listen added here), tools/usrp_testnode.sh and tools/usrp_testnode.rpt (new).
 
-8. WHY EACH STEP IS THERE
-  MMDVM blocks: 1 = R1/R2 requirements (MaxDevLevel=0 turns blanking off; one CTCSSLevel line). 2 = radio setup: frequency; T-CTCS (menu 13) as the node needs (AccessMode=1 nodes need their PL; 446.325 none; 145.13 placeholder); WN = NARR so the source's deviation stays under the 2.5 kHz narrow target. 3-6 = D with the meter, R from the USRP capture. 7 = T = D x 3856 and the linear gain update. 9 = 1% stop. 446.325 steps 10-15 = local-repeat RFAudioBoost.
-  145.13: the monitor links to 1301/1302 are dropped so only the main receiver feeds MMDVMHost (USB-RX-steps.txt, USRP-capture section).
-  USB ratio blocks: D at the input frequency, O at the node's output frequency, ratio O/D vs target; one dongle so the meter is retuned; D is re-read at the end (two readings within 1%). Interpolation formula for rxmixerset because the mixer step is not linear in level (USB-RX-steps.txt step 3: "change it by about 10 % ... then interpolate").
-  1301/1302: capture on the Norwich Pi (597860 <-> MMDVMHost), line ending "-> :34003" (toward MMDVMHost = the transmit path), target T = 3840 x D; the other remote receiver's monitor link is dropped so it does not add to the audio; restored at the end.
-  Hold time 10 s: the meter discards the first 1 s and averages 2 s (README); the UV-5X3 and UV-82X3 TOT range starts at 15 s.
+9. 53.07 - ACCURACY PROBLEM WITH THE TEST-NODE METHOD (reported, not written around)
+  The only 6 m tone source is the Yaesu 1750 Hz tone (UV-5X3 and AnyTone have no 6 m; DTMF is muted in chan_simpleusb). With the test
+  node, R depends on the 1102 receiver radio's audio response at 1750 Hz versus 1004 Hz, which is not known:
+     radio audio flat (discriminator):          factor 1.028, K = 2468
+     radio audio de-emphasized (750 us):        factor 1.028 x 0.582 = 0.598, K = 1437
+  usb1102 has deemphasis=no, which fits a radio that de-emphasizes itself (Rob's recollection: 53.07 RX probably matches its settings,
+  50-75 % sure; BASELINE notes 2026-12-08). The two cases differ by a factor of 1.72, so the test-node reading on 53.07 cannot be trusted
+  until the 1102 radio's audio type is known. The ratio method (O/D, both at 1750 Hz) cancels matching emphasis in the 6 m receiver and
+  the 53.07 transmitter radio (factor 1.003), so it stays in the instructions unchanged, with its open input: the 53.07 TX reading of the
+  9600 file. Ways to move 53.07 to the test node later: Rob confirms the 1102 radio's audio output (flat or de-emphasized) and K is set from
+  the line above; or a 6 m source with a 1000 Hz tone.
 
-9. NOT VERIFIED / ASSUMPTIONS (nothing here is in the instructions)
-  - Whether the Baofeng or Yaesu tone burst stays on for 10 s, and whether CTCSS stays on during it: undocumented in every manual. The "radio check" paragraph in the instructions tests the 10 s hold; the meter's PL column shows the PL.
-  - Rob's Baofeng model: Rob confirmed it is the UV-5X3 (2026-12-11). UV-82X3 and BF-R3 / UV-5RIII research is kept above for reference only.
-  - Rob's Yaesu model: both key sequences are given; item 61 verified for the VX-8DR only.
-  - Whether Baofeng WN = NARR keeps the burst deviation under the 2.5 kHz narrow target: not documented; the meter's D shows it (the calculations only need D to be known; the receiver must not clip).
-  - The input frequencies and PLs are now filled in from Rob's answers and the ham docs (section 10); no placeholder is left.
-  - 1301's PL 110.9 on 144.530: from Rob's earlier statement and the grab's ctcssfrom=usbinvert on usb1301 (USB-RX-steps.txt).
-  - 53.07: whether usb1002 (403982's own receiver, rxmixerset=300) hears the 6 m input is unknown.
-  - 1301/1302: the source must be out of range of the Norwich main receiver, which gets priority over network audio in app_rpt (inference).
-  - 147.42 is simplex (the node's transmitter shares 147.420): nothing may transmit on 147.420 during readings.
-  - The 1750 Hz factor on 53.07 assumes flat radio audio paths at both ends.
-
-10. REVISION 2026-12-11 (Rob's answers, [pt1222u])
-  Rob's answers
-   - Baofeng = UV-5X3. RX-INSTRUCTIONS.txt now lists only the UV-5X3; the UV-82X3 block was removed. The UV-82X3 and BF-R3 / UV-5RIII research stays in section 2.
-   - PLs (Rob, 2026-12-11): 146.97 = 100.0 Hz; 224.06 = 97.4 Hz; 53.07 = 97.4 Hz; 145.13 main receiver = 100.0 Hz; Hartford RX = 110.9 Hz; Green Mtn RX = 97.4 Hz.
-   - Input frequencies (Rob, 2026-12-11): all USB repeater inputs use the standard offset (VHF 0.600, 220 1.600, 6 m 1.000 MHz, all minus), so 146.97 input = 146.370, 224.06 input = 222.460, 53.07 input = 52.070 MHz.
-  Ham docs (/workspace/hamdocs, read only; generated 2026-11-24)
-   /workspace/hamdocs/work-docs/01-Overview.pdf, "Frequency and mode index" (TX = output, RX = input):
-     145.130 / 144.530, offset -0.600, CTCSS 100.0, Norwich (node 597860)
-     "-  144.530  FM receive only  CTCSS 97.4   Claremont 6m RX Pi  1302 (145.13 remote RX)"
-     "-  144.530  FM receive only  CTCSS 110.9  Hartford 444 Pi     1301 (145.13 remote RX)"
-     224.060 / 222.460, -1.600, CTCSS 97.4 (d)
-     53.070 / 52.070, -1.000, CTCSS 97.4 (403982 TX, 1102 RX)
-     146.970 / 146.370, -0.600, CTCSS 100.0, Tunbridge (node 597861)
-     147.420 simplex, CTCSS 97.4; 446.325 / 441.325, CTCSS 97.4; 444.000 / 449.000, CTCSS 141.3
-   /workspace/hamdocs/work-docs/04-Analog-Nodes-and-DTMF.pdf, "Analog-only nodes" table:
-     403981 224.060 (input 222.460) tone 97.4; 403982 53.070 TX side (-1.000, RX 52.070 on 1102) tone 97.4; 1102 52.070 RX side tone 97.4;
-     1302 Claremont 6m RX Pi, 144.530 RX, tone 97.4; 597861 Tunbridge, 146.970 (input 146.370), tone 100.0; 1301 Hartford 444 Pi, 144.530 RX, tone 110.9.
-     "Analog (FM) side of the multi-mode repeaters": 597860 Norwich 145.130, offset -0.600, CTCSS 100.0.
-   Mapping of the two remote receivers: 1301 = Hartford RX (Hartford 444 Pi, PL 110.9); 1302 = Green Mtn RX (Claremont 6m RX Pi, PL 97.4).
-     Evidence: 1301 is on the Hartford 444 Pi and is described as "at the Hartford 444 site" with PL 110.9; 1302 is on the Claremont 6m RX Pi with PL 97.4. Rob's PLs (Hartford 110.9, Green Mtn 97.4) match.
-     Config check (grab, read only): Hartford-444-Pi/etc/asterisk/simpleusb_tune_usb1301.conf exists, Claremont-6m-RX-Pi/etc/asterisk/simpleusb_tune_usb1302.conf exists.
-  Club website https://wx1nh.us (fetched 2026-12-11; pages index.html and repeaters.html)
-   repeaters.html lists output frequencies and tones only: 224.060- Claremont Analog (97.4Hz); 53.07- Claremont Analog (97.4Hz); 446.325- Claremont Analog (97.4Hz), DMR; 444.000+ Hartford Analog (141.3Hz); 147.42 S Claremont Analog (97.4 Hz).
-   It does not list input frequencies, 146.97 or 145.13. No conflict with Rob's values or the ham docs: the listed tones agree with Rob's (224.06 and 53.07 = 97.4).
-  Conflict check: the ham docs agree with Rob on all input frequencies (146.370, 222.460, 52.070) and all PLs he gave. No conflict found.
-  446.325 note (not changed): the ham docs and the club site give 97.4 Hz for 446.325, but its MMDVMHost uses AccessMode=0 (carrier access, grab line 186), so the PL is not needed to open it. RX-INSTRUCTIONS.txt keeps "menu 13 T-CTCS = OFF" for 446.325 as drafted; sending 97.4 Hz instead would not change the receive level as long as the meter reads the tone, not the PL.
-  Yaesu 53.07 step: "TX tone" was reworded to "CTCSS encode 97.4 Hz". The VX-7R sets the CTCSS encoder with TSQ/DCS/DTMF #1: SQL TYPE (VX-7R manual p.30, pdf 32); the VX-8DR uses Set Mode Item 95: SQL TYPE (VX-8DR manual pdf 36).
-  53.07 TX target: the 9600-file reading is still open (Rob has not measured it); the step text is unchanged.
-  TONE-SOURCE.txt (repo): the USB RF-ratio 1750 Hz factors were corrected to the end-to-end values 1.032 (146.97), 1.027 (224.06) and 1.003 (53.07); see section 4.
+10. NOT VERIFIED / ASSUMPTIONS
+  - All HamVOIP behavior is from the archive source, not the 2022-01-22 build (rpt cmd, rpt reload adding/removing nodes, cop 2/3,
+    includeifexists, chan_usrp sending without a listener).
+  - Codec chosen on the 127.0.0.1 link (section 5).
+  - python3 on the HamVOIP Pis: the previous instructions already ran tools on them; not checked here.
+  - Whether /etc/asterisk/custom/rpt.conf has been created since 2026-12-11: usrp_testnode.sh refuses to overwrite one.
+  - Conference relay of link audio to 1990 (section 4) is inferred from the app_rpt design, not traced line by line.

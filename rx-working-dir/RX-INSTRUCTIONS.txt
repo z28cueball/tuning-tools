@@ -1,163 +1,113 @@
-RX CALIBRATION - one block per node
-Do each node's TX calibration first. Work one node at a time.
+RX CALIBRATION - every node except 53.07 uses the same steps (USRP test node 1990)
+Do each node's TX calibration first. One node at a time.
+All tools are in the tuning-tools repository; every path below is inside ~/tuning-tools.
 
-SETUP (once, on the SDR computer and on every Pi named below)
+SETUP (once, on the SDR computer and on the five HamVOIP Pis: Tunbridge, Claremont analog hub, Claremont 6m RX, Hartford, Norwich)
    git clone https://github.com/z28cueball/tuning-tools.git ~/tuning-tools
-
-WORDS
-   SDR = the computer with the RTL-SDR.
-   D, O = deviation in kHz read by the meter ("tone" value). R = tone-amp read by usrp_pcap_level.py.
+Already cloned:
+   cd ~/tuning-tools && git pull
 
 TONE RADIOS
 Baofeng UV-5X3
    1000 Hz tone: hold PTT, press CALL.
-Yaesu VX-7R
+Yaesu VX-7R (53.07 only)
    Once: F/W, then 0 (SET). Turn the dial to Misc Setup #3 MON/T-CAL. Select T-CALL. Press PTT.
    1750 Hz tone: hold MONI.
-Yaesu VX-8R / VX-8DR
+Yaesu VX-8R / VX-8DR (53.07 only)
    Once: hold MENU for 1 s. Turn the dial to item 61 MONI/T-CALL. Press MENU. Turn the dial to T-CALL. Press PTT.
    1750 Hz tone: hold MONI.
-Check each radio once: run the meter on the radio's frequency and hold the tone for 10 s.
+Check each radio once: run tools/test_deviation_meter.py on the radio's frequency and hold the tone for 10 s.
 The "tone" value must stay steady for the whole 10 s.
 
-NODE 446.325  (input 441.325 MHz, no PL)
-1. 446.325 Pi: check the ini
-   grep -n -e '^CTCSSLevel' -e '^MaxDevLevel' /home/pi/MMDVMHost/MMDVM.ini
-   It must show MaxDevLevel=0 and exactly one CTCSSLevel line. If not, fix the file, then:
-   sudo systemctl restart mmdvm_uhf
-2. Baofeng: set 441.325 MHz, menu 13 T-CTCS = OFF, menu 5 WN = NARR
-3. SDR: start the meter and leave it running
-   python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 441.325M --gain 30 --tone 1000
-4. 446.325 Pi: start the capture
-   sudo tcpdump -i any -w /tmp/usrp.pcap udp port 34006 or udp port 32006
-5. Baofeng: hold the 1000 Hz tone for 10 s. D = the meter's "tone" value (kHz). Then Ctrl-C tcpdump.
-6. 446.325 Pi: read R
-   python3 ~/tuning-tools/tools/usrp_pcap_level.py --tone 1000 /tmp/usrp.pcap | grep -e second -e '-> :32006'
-   R = the tone-amp of a middle second
-7. T = D x 3856
-   new RXAudioGain = old RXAudioGain x T / R
-8. 446.325 Pi: set RXAudioGain= (section [FM Network]) in /home/pi/MMDVMHost/MMDVM.ini, then
-   sudo systemctl restart mmdvm_uhf
-9. Repeat steps 4-8 until R is within 1% of T.
-10. 446.325 Pi: set RFAudioBoost=1 (section [FM]) in /home/pi/MMDVMHost/MMDVM.ini, then
-   sudo systemctl restart mmdvm_uhf
-11. SDR: Ctrl-C the meter, then start it on the node's output
-   python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 446.325M --gain 30 --tone 1000
-12. Baofeng: hold the tone 10 s. O = the meter's "tone" value (kHz).
-   r = O / D   (D from step 5)
-13. 446.325 Pi: set RFAudioBoost= (section [FM]) to the whole number nearest 1 / r, then
-   sudo systemctl restart mmdvm_uhf
-14. Baofeng: hold the tone 10 s. Done when O / D is between 0.8 and 1.2.
-   SDR: Ctrl-C the meter.
+NODE TABLE
+Node      Pi (HamVOIP, root)    Node#   Input MHz  PL     WN    K      Gain
+146.97    Tunbridge             597861  146.370    100.0  WIDE  2408   rxmixerset, device [usb]
+224.06    Claremont analog hub  403981  222.460    97.4   WIDE  2400   rxmixerset, device [usb1001]
+1301      Hartford              1301    144.530    110.9  NARR  3840   rxmixerset, device [usb1301]
+1302      Claremont 6m RX       1302    144.530    97.4   NARR  3840   rxmixerset, device [usb1302]
+145.13    Norwich               597860  144.530    100.0  NARR  3856   RXAudioGain, Norwich Pi
+446.325   Claremont analog hub  403983  441.325    97.4   NARR  3856   RXAudioGain, 446.325 Pi
+147.42    Claremont 6m RX       403984  147.420    97.4   NARR  3856   RXAudioGain, 147.42 Pi
+444.0     Hartford              597862  449.000    141.3  NARR  3856   RXAudioGain, Hartford Pi
+53.07     see NODE 53.07 at the end
 
-NODE 147.42  (input 147.420 MHz, PL 97.4)
-1. 147.42 Pi: check the ini
-   grep -n -e '^CTCSSLevel' -e '^MaxDevLevel' /home/pi/MMDVMHost/MMDVM.ini
-   It must show MaxDevLevel=0 and exactly one CTCSSLevel line. If not, fix the file, then:
-   sudo systemctl restart mmdvm_vhf
-2. Baofeng: set 147.420 MHz, menu 13 T-CTCS = 97.4, menu 5 WN = NARR
-3. SDR: start the meter and leave it running
-   python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 147.420M --gain 30 --tone 1000
-4. 147.42 Pi: start the capture
-   sudo tcpdump -i any -w /tmp/usrp.pcap udp port 34042 or udp port 32042
-5. Baofeng: hold the 1000 Hz tone for 10 s. D = the meter's "tone" value (kHz). Then Ctrl-C tcpdump.
-6. 147.42 Pi: read R
-   python3 ~/tuning-tools/tools/usrp_pcap_level.py --tone 1000 /tmp/usrp.pcap | grep -e second -e '-> :32042'
-   R = the tone-amp of a middle second
-7. T = D x 3856
-   new RXAudioGain = old RXAudioGain x T / R
-8. 147.42 Pi: set RXAudioGain= (section [FM Network]) in /home/pi/MMDVMHost/MMDVM.ini, then
-   sudo systemctl restart mmdvm_vhf
-9. Repeat steps 4-8 until R is within 1% of T.
-10. SDR: Ctrl-C the meter.
+RXAudioGain is in section [FM Network] of MMDVM.ini:
+   Norwich Pi    /home/pi/MMDVMHost/MMDVM.ini   restart: systemctl restart mmdvm_vhf
+   446.325 Pi    /home/pi/MMDVMHost/MMDVM.ini   restart: sudo systemctl restart mmdvm_uhf
+   147.42 Pi     /home/pi/MMDVMHost/MMDVM.ini   restart: sudo systemctl restart mmdvm_vhf
+   Hartford Pi   /root/MMDVMHost/MMDVM.ini      restart: systemctl restart mmdvm_uhf
 
-NODE 444.0  (input 449.000 MHz, PL 141.3)
-1. Hartford Pi: check the ini
-   grep -n -e '^CTCSSLevel' -e '^MaxDevLevel' /root/MMDVMHost/MMDVM.ini
-   It must show MaxDevLevel=0 and exactly one CTCSSLevel line. If not, fix the file, then:
-   systemctl restart mmdvm_uhf
-2. Baofeng: set 449.000 MHz, menu 13 T-CTCS = 141.3, menu 5 WN = NARR
-3. SDR: start the meter and leave it running
-   python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 449.000M --gain 30 --tone 1000
-4. Hartford Pi: start the capture
-   tcpdump -i any -w /tmp/usrp.pcap udp port 34004 or udp port 32004
-5. Baofeng: hold the 1000 Hz tone for 10 s. D = the meter's "tone" value (kHz). Then Ctrl-C tcpdump.
-6. Hartford Pi: read R
-   python3 ~/tuning-tools/tools/usrp_pcap_level.py --tone 1000 /tmp/usrp.pcap | grep -e second -e '-> :32004'
-   R = the tone-amp of a middle second
-7. T = D x 3856
-   new RXAudioGain = old RXAudioGain x T / R
-8. Hartford Pi: set RXAudioGain= (section [FM Network]) in /root/MMDVMHost/MMDVM.ini, then
-   systemctl restart mmdvm_uhf
-9. Repeat steps 4-8 until R is within 1% of T.
-10. SDR: Ctrl-C the meter.
+REPEAT OFF / ON (optional, so nobody hears the tone; on the HamVOIP Pi unless stated)
+   145.13   repeater hardware: cannot be turned off
+   444.0    repeater hardware: cannot be turned off
+   147.42   simplex: no repeat
+   446.325  MMDVM (446.325 Pi, MMDVM.ini section [FM]): off LinkMode=1, on LinkMode=0; restart mmdvm_uhf after each change
+   146.97   HamVOIP: off  asterisk -rx "rpt cmd 597861 cop 3 0"   on  asterisk -rx "rpt cmd 597861 cop 2 0"
+   224.06   HamVOIP: off  asterisk -rx "rpt cmd 403981 cop 3 0"   on  asterisk -rx "rpt cmd 403981 cop 2 0"
+   1301     HamVOIP, out 145.13 (Norwich Pi): off  asterisk -rx "rpt fun 597860 *711301"   on  asterisk -rx "rpt fun 597860 *721301"
+   1302     HamVOIP, out 145.13 (Norwich Pi): off  asterisk -rx "rpt fun 597860 *711302"   on  asterisk -rx "rpt fun 597860 *721302"
+   cop 3 keeps that node's transmitter off for everything (network audio and IDs too) until cop 2. cop 2 sends the node's "repeater enabled" message.
 
-NODE 145.13  (input 144.530 MHz)
-1. Norwich Pi: drop the two monitor links
+TEST NODE 1990 (node number and ports 34090/32090 are invented for this test; it only listens)
+Add it on the HamVOIP Pi of the node under test:
+   # copies tools/usrp_testnode.rpt to /etc/asterisk/custom/rpt.conf, reloads app_rpt; the list at the end must include 1990
+   ~/tuning-tools/tools/usrp_testnode.sh add
+Remove it when that Pi is done:
+   # deletes /etc/asterisk/custom/rpt.conf, reloads app_rpt; the list at the end must not include 1990
+   ~/tuning-tools/tools/usrp_testnode.sh remove
+
+MMDVM NODES FIRST (145.13, 446.325, 147.42, 444.0)
+   grep -n -e '^CTCSSLevel' -e '^MaxDevLevel' <MMDVM.ini path>
+   It must show MaxDevLevel=0 and exactly one CTCSSLevel line. If not, fix the file and restart (RXAudioGain list).
+
+STEPS (<...> = the node's values from the tables)
+1. Baofeng: <Input MHz>, menu 13 T-CTCS = <PL>, menu 5 WN = <WN>.
+   1301 / 1302: stand where that receiver hears you full quieting.
+2. SDR: start the meter, leave it running:
+   python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq <Input MHz>M --gain 30 --tone 1000
+3. Pi: link the test node to the node:
+   asterisk -rx "rpt cmd 1990 ilink 2 <Node#>"
+4. 145.13 only (required): Norwich Pi, drop the two remote receivers:
    asterisk -rx "rpt fun 597860 *711301"
    asterisk -rx "rpt fun 597860 *711302"
-2. Norwich Pi: check the ini
-   grep -n -e '^CTCSSLevel' -e '^MaxDevLevel' /home/pi/MMDVMHost/MMDVM.ini
-   It must show MaxDevLevel=0 and exactly one CTCSSLevel line. If not, fix the file, then:
-   systemctl restart mmdvm_vhf
-3. Baofeng: set 144.530 MHz, menu 13 T-CTCS = 100.0, menu 5 WN = NARR
-4. SDR: start the meter and leave it running
-   python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 144.530M --gain 30 --tone 1000
-5. Norwich Pi: start the capture
-   tcpdump -i any -w /tmp/usrp.pcap udp port 34003 or udp port 32003
-6. Baofeng: hold the 1000 Hz tone for 10 s. D = the meter's "tone" value (kHz). Then Ctrl-C tcpdump.
-7. Norwich Pi: read R
-   python3 ~/tuning-tools/tools/usrp_pcap_level.py --tone 1000 /tmp/usrp.pcap | grep -e second -e '-> :32003'
-   R = the tone-amp of a middle second
-8. T = D x 3856
-   new RXAudioGain = old RXAudioGain x T / R
-9. Norwich Pi: set RXAudioGain= (section [FM Network]) in /home/pi/MMDVMHost/MMDVM.ini, then
-   systemctl restart mmdvm_vhf
-10. Repeat steps 5-9 until R is within 1% of T.
-11. SDR: Ctrl-C the meter.
-12. Norwich Pi: restore the monitor links
-   asterisk -rx "rpt fun 597860 *721301"
-   asterisk -rx "rpt fun 597860 *721302"
+   Optional, all nodes: repeat off (REPEAT OFF / ON). Do it after step 3.
+5. Pi: start the reader, leave it running:
+   python3 ~/tuning-tools/tools/usrp_pcap_level.py --listen 34090 --tone 1000
+6. Baofeng: hold the 1000 Hz tone for 10 s.
+   D = the meter's "tone" value (kHz).
+   R = the tone-amp of a middle second in the reader (not the first or last second of the tone).
+   T = D x K
+7. Change the gain:
+   RXAudioGain: new = old x T / R. Edit the file, then restart (RXAudioGain list).
+   rxmixerset: Pi: simpleusb-tune-menu. Press 1, choose <device>. Press 2, type the new value (0-999), press Enter twice.
+      First change: 10% up if R is below T, 10% down if R is above T.
+      After that: new = v1 + (v2 - v1) x (T - R1) / (R2 - R1)
+      (v1, R1 = first value and its R; v2, R2 = latest value and its R)
+      146.97: the file's rxmixerset line is commented out; the value in effect is 500.
+8. Repeat steps 6-7 until R is within 1% of T (RXAudioGain) or 2% of T (rxmixerset).
+9. rxmixerset only: in simpleusb-tune-menu press W, then 0. Then:
+   grep -n -e '^rxmixerset' -e '^txdsplvl' /etc/asterisk/simpleusb_tune_<device without brackets>.conf
+   rxmixerset= must be uncommented and show your value; txdsplvl= must still be there.
+10. Ctrl-C the reader and the meter. Repeat on (REPEAT OFF / ON).
+    145.13 only: Norwich Pi:
+    asterisk -rx "rpt fun 597860 *721301"
+    asterisk -rx "rpt fun 597860 *721302"
+11. Pi: unlink the test node:
+    asterisk -rx "rpt cmd 1990 ilink 1 <Node#>"
 
-NODE 146.97  (Tunbridge Pi, device [usb])
-1. Baofeng: set 146.370 MHz, menu 13 T-CTCS = 100.0, menu 5 WN = WIDE
-2. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 146.370M --gain 30 --tone 1000
-   Baofeng: hold the 1000 Hz tone for 10 s. D = the meter's "tone" value (kHz). Ctrl-C the meter.
-3. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 146.97M --gain 30 --tone 1000
-   Baofeng: hold the 1000 Hz tone for 10 s. O = the meter's "tone" value (kHz). Ctrl-C the meter.
+446.325 LOCAL REPEAT LEVEL (after its RX steps, with LinkMode=0)
+1. 446.325 Pi: set RFAudioBoost=1 (section [FM]) in /home/pi/MMDVMHost/MMDVM.ini, then
+   sudo systemctl restart mmdvm_uhf
+2. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 441.325M --gain 30 --tone 1000
+   Baofeng: hold the tone 10 s. D = the meter's "tone" value (kHz). Ctrl-C the meter.
+3. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 446.325M --gain 30 --tone 1000
+   Baofeng: hold the tone 10 s. O = the meter's "tone" value (kHz).
    r = O / D
-   Target r = 0.857. Done when r is 0.840 to 0.874.
-4. Tunbridge Pi: run simpleusb-tune-menu. Press 1, choose [usb]. Press 2, type the new rxmixerset (0-999), press Enter twice.
-   rxmixerset is now 500 (default; the line in the file is commented out).
-   First change: 10% up if r is below target, 10% down if r is above target.
-   After that: new rxmixerset = v1 + (v2 - v1) x (target - r1) / (r2 - r1)
-   (v1, r1 = first value and its r; v2, r2 = latest value and its r)
-5. Repeat steps 3-4 until r is in range.
-6. Repeat step 2. D must be within 1% of the first D (if not, recompute r with the average D and repeat from step 4).
-7. Tunbridge Pi: in simpleusb-tune-menu press W, then 0. Then:
-   grep -n -e '^rxmixerset' -e '^txdsplvl' /etc/asterisk/simpleusb_tune_usb.conf
-   rxmixerset= must be uncommented and show your value.
+4. 446.325 Pi: set RFAudioBoost= (section [FM]) to the whole number nearest 1 / r, then
+   sudo systemctl restart mmdvm_uhf
+5. Baofeng: hold the tone 10 s. Done when O / D is between 0.8 and 1.2. SDR: Ctrl-C the meter.
 
-NODE 224.06  (Claremont analog hub Pi, device [usb1001])
-1. Baofeng: set 222.460 MHz, menu 13 T-CTCS = 97.4, menu 5 WN = WIDE
-2. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 222.460M --gain 30 --tone 1000
-   Baofeng: hold the 1000 Hz tone for 10 s. D = the meter's "tone" value (kHz). Ctrl-C the meter.
-3. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 224.06M --gain 30 --tone 1000
-   Baofeng: hold the 1000 Hz tone for 10 s. O = the meter's "tone" value (kHz). Ctrl-C the meter.
-   r = O / D
-   Target r = 0.992. Done when r is 0.972 to 1.012.
-4. Claremont analog hub Pi: run simpleusb-tune-menu. Press 1, choose [usb1001]. Press 2, type the new rxmixerset (0-999), press Enter twice.
-   rxmixerset is now 65.
-   First change: 10% up if r is below target, 10% down if r is above target.
-   After that: new rxmixerset = v1 + (v2 - v1) x (target - r1) / (r2 - r1)
-   (v1, r1 = first value and its r; v2, r2 = latest value and its r)
-5. Repeat steps 3-4 until r is in range.
-6. Repeat step 2. D must be within 1% of the first D (if not, recompute r with the average D and repeat from step 4).
-7. Claremont analog hub Pi: in simpleusb-tune-menu press W, then 0. Then:
-   grep -n -e '^rxmixerset' -e '^txdsplvl' /etc/asterisk/simpleusb_tune_usb1001.conf
-   rxmixerset= must be uncommented and show your value.
-
-NODE 53.07  (receiver 1102, Claremont 6m RX Pi, device [usb1102])
+NODE 53.07  (receiver 1102, Claremont 6m RX Pi, device [usb1102]; output deviation / input deviation)
 1. Yaesu: set 52.070 MHz, CTCSS encode 97.4 Hz
 2. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 52.070M --gain 30 --tone 1750
    Yaesu: hold the MONI key (1750 Hz tone) for 10 s. D = the meter's "tone" value (kHz). Ctrl-C the meter.
@@ -166,7 +116,6 @@ NODE 53.07  (receiver 1102, Claremont 6m RX Pi, device [usb1102])
    r = O / D
    Target r = (53.07 TX reading of tones/ref-level-1004Hz-9600.sln) / 4.000. Done when r is 0.98 x target to 1.02 x target.
 4. Claremont 6m RX Pi: run simpleusb-tune-menu. Press 1, choose [usb1102]. Press 2, type the new rxmixerset (0-999), press Enter twice.
-   rxmixerset is now 200.
    First change: 10% up if r is below target, 10% down if r is above target.
    After that: new rxmixerset = v1 + (v2 - v1) x (target - r1) / (r2 - r1)
    (v1, r1 = first value and its r; v2, r2 = latest value and its r)
@@ -175,47 +124,3 @@ NODE 53.07  (receiver 1102, Claremont 6m RX Pi, device [usb1102])
 7. Claremont 6m RX Pi: in simpleusb-tune-menu press W, then 0. Then:
    grep -n -e '^rxmixerset' -e '^txdsplvl' /etc/asterisk/simpleusb_tune_usb1102.conf
    rxmixerset= must be uncommented and show your value.
-
-NODE 1301  (Hartford RX, Hartford Pi, device [usb1301], input 144.530 MHz, PL 110.9)
-1. Baofeng: set 144.530 MHz, menu 13 T-CTCS = 110.9, menu 5 WN = NARR. Stand near the 1301 receiver.
-2. Norwich Pi: asterisk -rx "rpt fun 597860 *711302"
-3. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 144.530M --gain 30 --tone 1000
-4. Norwich Pi: start the capture
-   tcpdump -i any -w /tmp/usrp.pcap udp port 34003 or udp port 32003
-5. Baofeng: hold the 1000 Hz tone for 10 s. D = the meter's "tone" value (kHz). Ctrl-C tcpdump.
-6. Norwich Pi: read R
-   python3 ~/tuning-tools/tools/usrp_pcap_level.py --tone 1000 /tmp/usrp.pcap | grep -e second -e '-> :34003'
-   R = the tone-amp of a middle second.
-7. T = D x 3840
-8. Hartford Pi: run simpleusb-tune-menu. Press 1, choose [usb1301]. Press 2, type the new rxmixerset (0-999), press Enter twice.
-   rxmixerset is now 200.
-   First change: 10% up if R is below T, 10% down if R is above T.
-   After that: new rxmixerset = v1 + (v2 - v1) x (T - R1) / (R2 - R1)
-   (v1, R1 = first value and its R; v2, R2 = latest value and its R)
-9. Repeat steps 4-8 until R is within 2% of T.
-10. Hartford Pi: in simpleusb-tune-menu press W, then 0. Then:
-   grep -n -e '^rxmixerset' /etc/asterisk/simpleusb_tune_usb1301.conf
-11. SDR: Ctrl-C the meter.
-12. Norwich Pi: asterisk -rx "rpt fun 597860 *721302"
-
-NODE 1302  (Green Mtn RX, Claremont 6m RX Pi, device [usb1302], input 144.530 MHz, PL 97.4)
-1. Baofeng: set 144.530 MHz, menu 13 T-CTCS = 97.4, menu 5 WN = NARR. Stand near the 1302 receiver.
-2. Norwich Pi: asterisk -rx "rpt fun 597860 *711301"
-3. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 144.530M --gain 30 --tone 1000
-4. Norwich Pi: start the capture
-   tcpdump -i any -w /tmp/usrp.pcap udp port 34003 or udp port 32003
-5. Baofeng: hold the 1000 Hz tone for 10 s. D = the meter's "tone" value (kHz). Ctrl-C tcpdump.
-6. Norwich Pi: read R
-   python3 ~/tuning-tools/tools/usrp_pcap_level.py --tone 1000 /tmp/usrp.pcap | grep -e second -e '-> :34003'
-   R = the tone-amp of a middle second.
-7. T = D x 3840
-8. Claremont 6m RX Pi: run simpleusb-tune-menu. Press 1, choose [usb1302]. Press 2, type the new rxmixerset (0-999), press Enter twice.
-   rxmixerset is now 200.
-   First change: 10% up if R is below T, 10% down if R is above T.
-   After that: new rxmixerset = v1 + (v2 - v1) x (T - R1) / (R2 - R1)
-   (v1, R1 = first value and its R; v2, R2 = latest value and its R)
-9. Repeat steps 4-8 until R is within 2% of T.
-10. Claremont 6m RX Pi: in simpleusb-tune-menu press W, then 0. Then:
-   grep -n -e '^rxmixerset' /etc/asterisk/simpleusb_tune_usb1302.conf
-11. SDR: Ctrl-C the meter.
-12. Norwich Pi: asterisk -rx "rpt fun 597860 *721301"

@@ -1,3 +1,5 @@
+NOTE 2026-12-12: the receive steps and their targets (K) are now in rx-working-dir/RX-INSTRUCTIONS.txt and rx-working-dir/RESEARCH.txt.
+
 TONE SOURCE - what the receive calibration needs, and the frequency-correction factors
 
 Used by: MMDVM-RX-steps.txt and USB-RX-steps.txt. Files are in the folders tools/ and tones/ next to this file.
