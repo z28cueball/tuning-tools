@@ -70,8 +70,8 @@ def run_tx(a):
     sock.bind(hostport(a.bind)); dst = hostport(a.mmdvm)
     amps = step_list(a)
     pre = pre_gain(a.freq) if a.preemph else 1.0
-    print(f"TX tone {a.freq} Hz -> MMDVMHost {a.mmdvm}, from {a.bind}; ini TXAudioGain={a.ini_gain}; "
-          f"null amplitude {a.null_amp:.0f}; pre-emphasis gain at {a.freq} Hz = {pre:.3f}")
+    print("TX tone %s Hz -> MMDVMHost %s, from %s; ini TXAudioGain=%s; "
+          "null amplitude %.0f; pre-emphasis gain at %s Hz = %.3f" % (a.freq, a.mmdvm, a.bind, a.ini_gain, a.null_amp, a.freq, pre))
     print("Interactive keys (type then Enter): + / - = one step up/down, p = pause/resume, q = quit")
     print(" step   peak   dB-vs-null   equivalent-TXAudioGain   12bit-load (>=1.0 wraps)")
     seq, n, idx, paused = 0, 0, 0, False
@@ -80,7 +80,7 @@ def run_tx(a):
         amp = amps[idx]; eq = a.ini_gain * amp / a.null_amp      # NEW_GAIN = INI_GAIN x STEP_AMP / NULL_AMP
         load = amp * a.ini_gain * pre / 65536.0    # |float| reaching FMControl.cpp:166 (network audio is int16/65536); >=1.0 wraps
         warn = '  <-- WRAPS in MMDVMHost (FMControl.cpp:166)' if load >= 1.0 else ''
-        print(f" {idx+1:4d}  {amp:6.0f}   {20*math.log10(amp/a.null_amp):+6.2f}      {eq:8.3f}                 {load:5.2f}{warn}", flush=True)
+        print(" %4d  %6.0f   %+6.2f      %8.3f                 %5.2f%s" % (idx+1, amp, 20*math.log10(amp/a.null_amp), eq, load, warn), flush=True)
     show()
     try:
         while True:
@@ -113,7 +113,7 @@ def run_rx(a):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind(hostport(a.bind))
-    print(f"RX listening on {a.bind}; ini RXAudioGain={a.ini_gain}; target peak {a.target}")
+    print("RX listening on %s; ini RXAudioGain=%s; target peak %s" % (a.bind, a.ini_gain, a.target))
     print(" time   pkts  peak   tone-Hz  tone-amp  suggested-RXAudioGain")
     buf, pk, t0 = [], 0, time.time()
     try:
@@ -139,13 +139,13 @@ def run_rx(a):
                         if v > amp: amp, best_f = v, ff
                     f = best_f
                     sug = a.ini_gain * a.target / amp if amp > 0 else float('nan')
-                    print(f" {time.time()%1000:6.1f} {pk:4d} {peak:6d}  {f:7.1f}  {amp:8.1f}   {sug:7.3f}", flush=True)
+                    print(" %6.1f %4d %6d  %7.1f  %8.1f   %7.3f" % (time.time()%1000, pk, peak, f, amp, sug), flush=True)
                 buf, pk, t0 = [], 0, time.time()
     except KeyboardInterrupt:
         print("stopped")
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-sp = ap.add_subparsers(dest='cmd', required=True)
+sp = ap.add_subparsers(dest='cmd')
 t = sp.add_parser('tx', help='send stepped tone to MMDVMHost (default: 0.25 dB steps, +/-3 dB around the null amplitude)')
 t.add_argument('--mmdvm', required=True, help='MMDVMHost [FM Network] LocalAddress:LocalPort')
 t.add_argument('--bind', required=True, help='MMDVMHost [FM Network] GatewayAddress:GatewayPort')
@@ -166,4 +166,5 @@ r.add_argument('--ini-gain', type=float, default=1.0, help='RXAudioGain currentl
 r.add_argument('--target', type=float, default=REF_PEAK, help='target peak (default 9600)')
 r.add_argument('--interval', type=float, default=1.0)
 a = ap.parse_args()
+if a.cmd is None: ap.error('the following arguments are required: cmd')
 run_tx(a) if a.cmd == 'tx' else run_rx(a)

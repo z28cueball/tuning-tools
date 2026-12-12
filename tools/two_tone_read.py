@@ -60,9 +60,9 @@ RX_SOURCE_RISE_DB = 11.4   # 2016-vs-504 Hz deviation rise of an ideal 750 us pr
 def verdict(kind, chain, d):
     cases = CASES[kind][chain]
     best = min(cases, key=lambda c: abs(c[0]-d))
-    print(f"measured 2016-vs-504 Hz difference: {d:+.1f} dB")
-    for v, t in cases: print(f"   expected {v:+6.1f} dB  {t}")
-    print(f"nearest: {best[1]}  (off by {d-best[0]:+.1f} dB)")
+    print("measured 2016-vs-504 Hz difference: %+.1f dB" % d)
+    for v, t in cases: print("   expected %+6.1f dB  %s" % (v, t))
+    print("nearest: %s  (off by %+.1f dB)" % (best[1], d-best[0]))
     if abs(d-best[0]) > 4: print("WARNING: more than 4 dB from every case - repeat the reading before changing anything")
 
 if __name__ == '__main__':
@@ -71,18 +71,18 @@ if __name__ == '__main__':
         c5, s5, c20, s20 = map(float, a[2:])
         b5, b20 = beta_from_ratio_db(s5-c5), beta_from_ratio_db(s20-c20)
         d5, d20 = b5*504/1000, b20*2016/1000
-        print(f"504 Hz : sideband {s5-c5:+.1f} dB re carrier -> index {b5:.3f} -> deviation {d5:.3f} kHz")
-        print(f"2016 Hz: sideband {s20-c20:+.1f} dB re carrier -> index {b20:.3f} -> deviation {d20:.3f} kHz")
+        print("504 Hz : sideband %+.1f dB re carrier -> index %.3f -> deviation %.3f kHz" % (s5-c5, b5, d5))
+        print("2016 Hz: sideband %+.1f dB re carrier -> index %.3f -> deviation %.3f kHz" % (s20-c20, b20, d20))
         if b5 > 2.3 or b20 > 2.3: print("WARNING: index near the first carrier null; use a quieter tone file")
         verdict('tx', a[1], 20*math.log10(d20/d5))
     elif len(a) == 4 and a[0] == 'tx-dev':
         d5, d20 = float(a[2]), float(a[3])
-        print(f"504 Hz : deviation {d5:.3f} kHz\n2016 Hz: deviation {d20:.3f} kHz")
+        print("504 Hz : deviation %.3f kHz\n2016 Hz: deviation %.3f kHz" % (d5, d20))
         verdict('tx', a[1], 20*math.log10(d20/d5))
     elif len(a) == 6 and a[0] == 'rx-dev':
         p5, p20, d5, d20 = map(float, a[2:])
         norm = 20*math.log10((p20/d20)/(p5/d5))
-        print(f"peak per kHz of source deviation: 504 Hz {p5/d5:.0f}, 2016 Hz {p20/d20:.0f}  (2016-vs-504 {norm:+.1f} dB; +11.4 dB added below to match the table)")
+        print("peak per kHz of source deviation: 504 Hz %.0f, 2016 Hz %.0f  (2016-vs-504 %+.1f dB; +11.4 dB added below to match the table)" % (p5/d5, p20/d20, norm))
         verdict('rx', a[1], norm + RX_SOURCE_RISE_DB)
     elif len(a) == 4 and a[0] == 'rx':
         p5, p20 = float(a[2]), float(a[3])

@@ -58,10 +58,10 @@ def header():
     else: print(" second    peak" + cols)
 
 def line(prefix, b):
-    s = prefix + f" {max(abs(x) for x in b):6d}"
+    s = prefix + " %6d" % max(abs(x) for x in b)
     for fx in (tones_fixed or [None]):
         amp, f = tone(b, fx)
-        s += f"  {f:7.1f}  {amp:8.1f}"
+        s += "  %7.1f  %8.1f" % (f, amp)
     print(s, flush=True)
 
 if listen is not None:
@@ -76,7 +76,7 @@ if listen is not None:
             except socket.timeout: p = None
             now = int(time.time())
             if cur is not None and now != cur:
-                if len(buf) >= 400: line(f" {cur % 100000:6d}", buf)
+                if len(buf) >= 400: line(" %6d" % (cur % 100000), buf)
                 buf = []
             cur = now
             if p:
@@ -119,4 +119,4 @@ header()
 for (dirn, sec) in sorted(bins, key=lambda k: (k[1], k[0])):
     b = bins[(dirn, sec)]
     if len(b) < 400: continue
-    line(f" {sec % 100000:6d}  {dirn:36s}", b)
+    line(" %6d  %-36s" % (sec % 100000, dirn), b)

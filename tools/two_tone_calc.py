@@ -52,10 +52,10 @@ def r_de(f):  return 1/complex(1, 2*math.pi*f*TAU)
 
 def ratio(fn): return db(fn(F_HI)) - db(fn(F_LO))
 def show(name, fn):
-    print(f"  {name:58s} {db(fn(F_LO)):+7.2f} {db(fn(F_REF)):+7.2f} {db(fn(F_HI)):+7.2f}   2016-vs-504: {ratio(fn):+6.2f} dB")
+    print("  %-58s %+7.2f %+7.2f %+7.2f   2016-vs-504: %+6.2f dB" % (name, db(fn(F_LO)), db(fn(F_REF)), db(fn(F_HI)), ratio(fn)))
 
 if __name__ == "__main__":
-    print(f"dB at {F_LO:.0f} / {F_REF:.0f} / {F_HI:.0f} Hz")
+    print("dB at %.0f / %.0f / %.0f Hz" % (F_LO, F_REF, F_HI))
     print("Single stages:")
     show("MMDVMHost PreEmphasis (DC-normalized)", host_pre)
     show("MMDVMHost DeEmphasis incl. +8 dB", host_de)
@@ -94,5 +94,5 @@ if __name__ == "__main__":
                 elif de: h *= su_de(f)
                 elif pl: h *= su_hpass(f)
                 return h
-            show(f"USB plfilter={'yes' if pl else 'no'} deemph={'yes' if de else 'no'}, flat disc.", chain)
-            show(f"USB plfilter={'yes' if pl else 'no'} deemph={'yes' if de else 'no'}, radio de-emph", lambda f, c=chain: c(f)*r_de(f))
+            show("USB plfilter=%s deemph=%s, flat disc." % ('yes' if pl else 'no', 'yes' if de else 'no'), chain)
+            show("USB plfilter=%s deemph=%s, radio de-emph" % ('yes' if pl else 'no', 'yes' if de else 'no'), lambda f, c=chain: c(f)*r_de(f))
