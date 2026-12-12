@@ -1,5 +1,5 @@
 RX CHEAT SHEET
-<...> = the node's row in the NODE TABLE (RX-INSTRUCTIONS.txt). Tools are in ~/tuning-tools/tools.
+<...> = the node's row in the NODE TABLE; targets are in the TARGETS table (both in RX-INSTRUCTIONS.txt). Tools are in ~/tuning-tools/tools.
 MMDVM nodes: MMDVM.ini must have MaxDevLevel=0 and only one CTCSSLevel line.
 
 ALL NODES EXCEPT 53.07
