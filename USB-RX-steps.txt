@@ -37,13 +37,13 @@ THE RATIO METHOD (146.97, 224.06, 53.07; they repeat the received audio on their
 NODE 146.97 (597861, Tunbridge Pi, device [usb], duplex=2: HamVOIP does the local repeat)
   Source on its input frequency (146.370 MHz if the standard split applies) with the PL its radio decodes (not in the configs).
   g = 0.857 x 1.000 = 0.86 (its transmitter reads 3.43 kHz for the 4.0 kHz target at 999/999, USB-TX-steps.txt). Control: rxmixerset (grab: not set, default 500 in effect). Un-comment the line / let the first tune-menu save write it, then adjust until O / D = 0.86.
-  Emphasis: deemphasis=yes with preemphasis=yes (checked 2026-12-11); the end-to-end 1750 Hz ratio factor is 1.004 (TONE-SOURCE.txt).
+  Emphasis: deemphasis=yes with preemphasis=yes (checked 2026-12-11); the end-to-end 1750 Hz ratio factor is 1.032 (TONE-SOURCE.txt).
   (If narrow instead: retune the transmitter to 2.5 kHz first (its output can reach it); then g = 1.00 and the deemphasis check is unchanged.)
 
 NODE 224.06 (403981, Claremont analog hub Pi, device [usb1001], duplex=2)
   Source on its input frequency (222.460 MHz if the standard split applies) with the PL its radio decodes (ctcssfrom=usbinvert: the radio's PL line must be active).
   g = 0.99 (its transmitter: the 9600 file reads 3.97 kHz = 0.9925 x 4.0). Control: rxmixerset (grab: 65), adjusted until O / D = 0.99.
-  Emphasis: deemphasis=no and preemphasis=no are not verified; the step-1 two-tone ratio check settles it. Ratio factor at 1750 Hz is 0.976 for no/no.
+  Emphasis: deemphasis=no and preemphasis=no are not verified; the step-1 two-tone ratio check settles it. Ratio factor at 1750 Hz is 1.027 (TONE-SOURCE.txt).
   (If narrow instead: g = 1.00 x its narrow transmitter result; the process is unchanged.)
 
 NODE 53.07 (1102 receives on 6 m, monitor-linked into 403982 which transmits on usb1002, duplex=2)
