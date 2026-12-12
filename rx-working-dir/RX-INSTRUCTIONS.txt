@@ -34,7 +34,7 @@ Node      Pi (HamVOIP, root)    Node#   Input MHz  PL     WN    K      Gain
 TARGETS
 Node                     Measure (tool, where)                                            Target
 All except 53.07         tone-amp (usrp_pcap_level.py, node's Pi)                          HT tone kHz (test_deviation_meter.py on <Input MHz>) x K (NODE TABLE)
-53.07 (exception)        53.07 tone kHz / 52.070 tone kHz (test_deviation_meter.py, both)  0.937  (53.07 TX reading of ref-level-1004Hz-9600 = 3.748 kHz / 4.000, 2026-12-12)
+53.07 (exception)        53.07 tone kHz / 52.070 tone kHz (test_deviation_meter.py, both)  NOT KNOWN YET - the 53.07 TX gain at the 1750 tone's output level (1.0 at ~2.4 kHz out, 0.937 at 4.0 kHz out; in between not measured)
 446.325 local repeat     446.325 tone kHz / 441.325 tone kHz (test_deviation_meter.py)     0.8 to 1.2
 
 RXAudioGain is in section [FM Network] of MMDVM.ini:
@@ -117,7 +117,7 @@ NODE 53.07  (receiver 1102, Claremont 6m RX Pi, device [usb1102]; output deviati
 3. SDR: python3 ~/tuning-tools/tools/test_deviation_meter.py --device 0 --freq 53.07M --gain 30 --tone 1750
    Yaesu: hold the MONI key (1750 Hz tone) for 10 s. O = the meter's "tone" value (kHz). Ctrl-C the meter.
    r = O / D
-   target r = 0.937 (TARGETS). Done when r is 0.98 x target to 1.02 x target.
+   target r = NOT KNOWN YET (TARGETS). Done when r is 0.98 x target to 1.02 x target.
 4. Claremont 6m RX Pi: run simpleusb-tune-menu. Press 1, choose [usb1102]. Press 2, type the new rxmixerset (0-999), press Enter twice.
 5. Repeat steps 3-4 until r is in range.
 6. Repeat step 2. D must be within 1% of the first D (if not, recompute r with the average D and repeat from step 4).
