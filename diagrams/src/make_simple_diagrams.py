@@ -95,59 +95,57 @@ def draw(fname, title, subtitle, boxes, footnotes):
 
 RADIO_RX = (["Radio"], ["receiver", "discriminator"], ["radio programming,", "not touched"], [])
 RADIO_TX = (["Radio"], ["transmitter", "modulator"], ["radio programming,", "not touched"], [])
-HAM = (["HamVOIP"], ["app_rpt node", "rpt.conf"], [],
-       [(S, "no level settings", ["for node-to-node links (unity)"])])
-# HamVOIP rpt.conf: not a tagged setting; drawn as plain text
-HAM = (["HamVOIP"], ["app_rpt node", "rpt.conf"], ["no level settings for","node-to-node links","(unity)"], [])
+HAM = (["HamVOIP"], ["app_rpt node", "rpt.conf"], ["no level settings for", "node-to-node links", "(unity)"], [])
 
 draw("mmdvm-rx-chain", "MMDVM node: receive audio path (radio to HamVOIP)",
-     "446.325, 145.13, 147.42, 444.0 (all narrow, 2.5 kHz)",
+     "Tuned with quick-ref/3-MMDVM-RX.txt. Narrow 2.5 kHz or wide 4.0 kHz, per the radio.",
      [RADIO_RX,
       (["MMDVM board"], ["RX pots (hardware)"], [],
        [(S, "Coarse RX level", ["unchanged (on site only)"]),
         (S, "Fine-tune RX level", ["unchanged (on site only)"])]),
       (["MMDVMHost (RF)"], ["MMDVM.ini", "[FM]"], [],
-       [(S, "MaxDevLevel=0", ["(required: RX blanking", "off; was 90 on three nodes)"])]),
+       [(S, "MaxDevLevel=0", ["(required: RX blanking off)"]),
+        (S, "CTCSSLevel=", ["exactly one line"])]),
       (["MMDVMHost", "(FM Network)"], ["MMDVM.ini", "[FM Network]"], [],
-       [(S, "DeEmphasis=1", ["(confirmed by", "two-tone check)"]),
-        (T, "RXAudioGain=", ["start 1.0; tuned so a tone", "at D reads 9600 x D / 2.5"])]),
+       [(S, "DeEmphasis=1", ["(sets K: TABLES.txt)"]),
+        (T, "RXAudioGain=", ["until test-node tone-amp", "= HT deviation x K"])]),
       HAM],
-     ["446.325 only: its firmware local repeat uses RFAudioBoost (see TX diagram)."])
+     ["Firmware local repeat (LinkMode=0) uses RFAudioBoost: quick-ref/6-MMDVM-LOCAL-REPEAT.txt."])
 
 draw("mmdvm-tx-chain", "MMDVM node: transmit audio path (HamVOIP to radio)",
-     "446.325, 145.13 (tuned last), 147.42, 444.0 (all narrow, 2.5 kHz)",
+     "Tuned with quick-ref/1-MMDVM-TX.txt. Narrow 2.5 kHz or wide 4.0 kHz, per the radio.",
      [HAM,
       (["MMDVMHost", "(FM Network)"], ["MMDVM.ini", "[FM Network]"], [],
-       [(T, "TXAudioGain=", ["start from table,", "trim per node"]),
+       [(T, "TXAudioGain=", ["start from table 2,", "trim to 2.414 kHz"]),
         (S, "PreEmphasis=1", ["(confirmed by", "two-tone check)"])]),
       (["MMDVMHost (RF)"], ["MMDVM.ini", "[Modem], [FM]"], [],
-       [(S, "TXLevel=", ["current, not changed", "(DMR)"]),
+       [(S, "TXLevel=", ["not changed (digital)"]),
         (T, "FMTXLevel=", ["MMDVMCal Bessel null"]),
-        (S, "ExtAudioBoost=2..5", ["(from table after", "FMTXLevel)"]),
-        (S, "CTCSSLevel=0 *", ["(while tuning), then TUNED"])]),
+        (S, "ExtAudioBoost=2..5", ["(table 1, from FMTXLevel)"]),
+        (T, "CTCSSLevel= *", ["0 while tuning, then set"])]),
       (["MMDVM board"], ["TX pot (hardware)"], [],
        [(S, "Fine-tune TX level", ["unchanged (on site only)"])]),
       RADIO_TX],
-     ["* A real [FM] setting on the TX path; set later from MMDVM-TX-steps.txt.",
-      "446.325 only: firmware local repeat uses RFAudioBoost=1 (SET; TUNED only if needed), then FMTXLevel."])
+     ["* One CTCSSLevel line only; MMDVMHost uses the last one it reads.",
+      "Firmware local repeat (LinkMode=0) joins before FMTXLevel, scaled by RFAudioBoost (whole numbers)."])
 
 draw("usb-rx-chain", "USB node: receive audio path (radio to HamVOIP)",
-     "146.97, 224.06, 53.07 RX (1102): wide. 145.13 remote receivers 1301 and 1302: narrow",
+     "Tuned with quick-ref/4-USB-RX.txt (test node) or quick-ref/5-RX-RATIO.txt (input/output ratio).",
      [RADIO_RX,
       (["HamVOIP simpleusb"], ["simpleusb.conf and", "simpleusb_tune_*.conf"], [],
-       [(S, "rxboost= *", ["current, not changed", "(simpleusb.conf)"]),
-        (T, "rxmixerset=", ["tuned: output / input = the", "TX factor (simpleusb_tune_*.conf)"]),
-        (S, "deemphasis=yes/no *", ["per node, confirmed by", "two-tone check", "(simpleusb.conf)"]),
-        (S, "plfilter= *", ["current, not changed", "(simpleusb.conf)"])]),
+       [(T, "rxboost= *", ["0 if too hot at low rxmixerset", "(simpleusb.conf)"]),
+        (T, "rxmixerset=", ["until tone-amp = HT dev x K,", "or output/input = ratio"]),
+        (S, "deemphasis=yes/no *", ["per radio wiring", "(sets K: TABLES.txt)"]),
+        (S, "plfilter= *", ["not changed", "(simpleusb.conf)"])]),
       HAM],
-     ["* These are real simpleusb.conf settings on the RX path."])
+     ["* simpleusb.conf settings; changing them needs an Asterisk restart."])
 
 draw("usb-tx-chain", "USB node: transmit audio path (HamVOIP to radio)",
-     "146.97, 224.06, 53.07 TX (403982)",
+     "Tuned with quick-ref/2-USB-TX.txt. Narrow 2.5 kHz or wide 4.0 kHz, per the radio.",
      [HAM,
       (["HamVOIP simpleusb"], ["simpleusb.conf and", "simpleusb_tune_*.conf"], [],
-       [(T, "txdsplvl=", ["trim down from 999", "(simpleusb_tune_*.conf)"]),
-        (S, "preemphasis=yes/no *", ["per node, confirmed by", "two-tone check", "(simpleusb.conf)"]),
-        (T, "txmixaset=", ["or txmixbset= (the output wired to the radio)", "(simpleusb_tune_*.conf)"])]),
+       [(T, "txmixaset=", ["or txmixbset= (output wired to the radio):", "2.414 to 2.65 kHz on the null file"]),
+        (T, "txdsplvl=", ["trim to 2.414 kHz", "(simpleusb_tune_*.conf)"]),
+        (S, "preemphasis=yes/no *", ["confirmed by", "two-tone check", "(simpleusb.conf)"])]),
       RADIO_TX],
-     ["* A real simpleusb.conf setting on the TX path, set per node."])
+     ["* simpleusb.conf setting; changing it needs an Asterisk restart."])

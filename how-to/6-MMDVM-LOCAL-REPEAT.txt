@@ -1,0 +1,32 @@
+MMDVM LOCAL REPEAT - repeat level on an MMDVM node that repeats in the firmware (LinkMode=0) - HOW TO
+Same step numbers as quick-ref/6-MMDVM-LOCAL-REPEAT.txt. <clone folder> = where this repository is cloned (README.txt).
+Needs: the node's TX calibrated (how-to/1-MMDVM-TX.txt); the HT tone on the input frequency; the meter on the SDR computer.
+Files: RFAudioBoost= and LinkMode= are in <MMDVM.ini> [FM]. RFAudioBoost takes whole numbers only. Restart MMDVMHost after each change.
+Repeaters that repeat inside the radio, or in HamVOIP (duplex=2), don't use this chain.
+
+TONE SOURCE (receive chains)
+  An HT (or a remote radio) on the node's input frequency, with the PL the receiver needs, set to the node's bandwidth.
+  Baofeng UV-5X3: menu 13 T-CTCS = PL, menu 5 WN = bandwidth. 1000 Hz tone: hold PTT, press CALL.
+  Keep the tone's deviation at the node's target deviation or less (2.5 kHz narrow, 4.0 kHz wide).
+  DTMF can't be used as the tone on simpleusb nodes (it is muted; RESEARCH.txt).
+
+STEPS
+1) Calibrate the node's TX first.
+   a. how-to/1-MMDVM-TX.txt (RFAudioBoost acts before FMTXLevel, so the repeat level depends on the TX calibration).
+
+2) Set RFAudioBoost=1 with LinkMode=0.
+   a. <MMDVM.ini> [FM]: RFAudioBoost=1, LinkMode=0. Restart MMDVMHost.
+
+3) Use test_deviation_meter.py on the input frequency; transmit the HT tone and note the tone deviation.
+   a. Start the meter:
+      # SDR computer: meter on dongle 0 at the node's input frequency, tuner gain 30 dB; Ctrl-C stops it (and its rtl_fm)
+      python3 <clone folder>/tools/test_deviation_meter.py --device 0 --freq <MHz>M --gain 30 --tone 1000
+   b. Transmit the HT 1000 Hz tone for 10 s. Note the kHz value after "tone 1000.0Hz". Ctrl-C the meter.
+
+4) Use test_deviation_meter.py on the output frequency; transmit the HT tone and note the tone deviation.
+   a. Start the meter on the node's output frequency (same command, output MHz).
+   b. Transmit the HT tone for 10 s. Note the kHz value after "tone 1000.0Hz".
+
+5) Adjust RFAudioBoost (whole numbers) until step 4's reading is closest to step 3's.
+   a. Change RFAudioBoost= in [FM], restart MMDVMHost, repeat step 4.
+   b. Keep the whole number whose step 4 reading is closest to step 3's reading. Ctrl-C the meter.

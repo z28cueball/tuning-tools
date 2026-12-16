@@ -1,0 +1,12 @@
+MMDVM TX - transmit level on an MMDVM board node
+How to do each step: how-to/1-MMDVM-TX.txt
+
+1) Set the tuning start values in MMDVM.ini.
+2) Use MMDVMCal and the deviation meter to find the Bessel null; save it as FMTXLevel.
+3) Use mmdvm-tx-tables.pdf table 1 to set ExtAudioBoost.
+4) Use mmdvm-tx-tables.pdf table 2 to set the starting TXAudioGain.
+5) Play the 504 Hz and 2016 Hz files; note each tone deviation on the deviation meter.
+6) Use two_tone_read.py with step 5's readings to check PreEmphasis.
+7) Play the null reference file; adjust TXAudioGain until the deviation meter reads 2.414 kHz.
+8) Play the 9600 file; check the deviation meter reads the target deviation.
+9) Set CTCSSLevel; check the PL deviation on the deviation meter.

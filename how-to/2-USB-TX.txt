@@ -1,0 +1,56 @@
+USB TX - transmit level on a simpleusb (USB interface) node - HOW TO
+Same step numbers as quick-ref/2-USB-TX.txt. <clone folder> = where this repository is cloned (README.txt).
+Files: /etc/asterisk/simpleusb.conf, section [<device>]: preemphasis=, deemphasis=, plfilter=, rxboost=.
+       /etc/asterisk/simpleusb_tune_<device>.conf: rxmixerset=, txmixaset=, txmixbset=, txdsplvl=.
+simpleusb-tune-menu changes apply live; W, then 0 writes them to the tune file. Editing either .conf file needs an Asterisk restart (your usual method; it drops the Pi's links for a moment).
+Target deviation: 2.5 kHz narrow, 4.0 kHz wide. The radio adds its own PL; the meter reads the tone through it.
+
+THE METER (steps 1, 3, 4, 5)
+  # SDR computer: meter on dongle 0 at the node's transmit frequency, tuner gain 30 dB; Ctrl-C stops it (and its rtl_fm)
+  python3 <clone folder>/tools/test_deviation_meter.py --device 0 --freq <MHz>M --gain 30 --tone <tone Hz>
+  Reading = the kHz value after "tone <Hz>Hz" on the meter line.
+
+PLAYING A TONE FILE
+  duplex=1 or duplex=2 node:
+    # play a tone file on the node's own transmitter (full path, without .sln)
+    asterisk -rx "rpt localplay <node> <clone folder>/tones/<file>"
+  duplex=0 node (localplay transmits nothing there; playback is also sent by every linked node, so drop the links first):
+    # drop all of the node's links (*76 must be 76=ilink,6 in the node's [functions] stanza)
+    asterisk -rx "rpt fun <node> *76"
+
+    # play the file
+    asterisk -rx "rpt playback <node> <clone folder>/tones/<file>"
+
+    # afterwards relink each link that was up (*73 must be 73=ilink,3 in [functions])
+    asterisk -rx "rpt fun <node> *73<other node>"
+
+STEPS
+1) Play the 504 Hz and 2016 Hz files; note each tone deviation on the deviation meter.
+   a. Meter with --tone 504; play tones/two-tone-504Hz-1600 (PLAYING A TONE FILE); note the reading.
+   b. Meter with --tone 2016; play tones/two-tone-2016Hz-1600; note the reading.
+
+2) Use two_tone_read.py with step 1's readings to check preemphasis.
+   a. Run (usb-pre-yes if simpleusb.conf has preemphasis=yes; usb-pre-no if it says no or has no preemphasis line):
+      python3 <clone folder>/tools/two_tone_read.py tx-dev usb-pre-yes <step 1a reading> <step 1b reading>
+   b. It prints the nearest case. Right: the 2016 Hz reading is about 3.4 x the 504 Hz reading (preemphasis=yes), or about 3.5 x (preemphasis=no, radio pre-emphasizes).
+   c. preemphasis=yes and about 12.7 x: the radio also pre-emphasizes; set preemphasis=no. preemphasis=no and about 0.95 x: nothing pre-emphasizes; set preemphasis=yes. Restart Asterisk and redo step 1 once.
+
+3) Play the null reference file; set the TX mixer until the deviation meter reads 2.414 to 2.65 kHz.
+   a. Narrow: tones/ref-narrow-1004Hz-9271. Wide: tones/ref-wide-1004Hz-5795. Meter with --tone 1004.
+   b. simpleusb-tune-menu: press 1 and choose the device. Press 3 (Tx A = txmixaset) or 4 (Tx B = txmixbset), whichever output is wired to the radio; type 0-999, Enter.
+   c. Play the file again after each change.
+
+4) Adjust txdsplvl until the deviation meter reads 2.414 kHz.
+   a. In simpleusb-tune-menu press W, then 0, so the mixer value is saved first.
+   b. Edit txdsplvl= in simpleusb_tune_<device>.conf (0-999; 999 = no cut; it can only cut). Add the line if it is missing. Restart Asterisk; play the null file.
+   c. Done at 2.390-2.438 kHz (1 %). If step 3 already landed there, leave txdsplvl=999.
+
+5) Play the 9600 file; check the deviation meter reads the target deviation.
+   a. Play tones/ref-level-1004Hz-9600, meter with --tone 1004. Narrow: 2.45-2.55 kHz. Wide: 3.92-4.08 kHz (2 %).
+   b. Null file right but this file more than 3 % low: the radio or interface is limiting. Don't raise the level; treat the node as narrow.
+   c. Every reading low by the same fraction with txmixaset (or txmixbset) 999 and txdsplvl 999: out of gain range. Accept it and note the null-file reading; it sets the receive ratio (how-to/5-RX-RATIO.txt step 1).
+
+6) Save final transmit levels.
+   a. simpleusb-tune-menu: W, then 0 (if anything changed since step 4a).
+   b. Check the tune file kept every line (txdsplvl= must still be there):
+      grep -n -e '^txmixaset' -e '^txmixbset' -e '^txdsplvl' /etc/asterisk/simpleusb_tune_<device>.conf

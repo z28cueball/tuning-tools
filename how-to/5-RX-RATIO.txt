@@ -1,0 +1,37 @@
+RX BY RATIO - receive level by comparing a repeater's input and output (simpleusb repeater) - HOW TO
+Same step numbers as quick-ref/5-RX-RATIO.txt. <clone folder> = where this repository is cloned (README.txt).
+Needs: the node's TX calibrated (how-to/2-USB-TX.txt); a tone source on the input frequency; the meter on the SDR computer. Repeat stays on.
+Target ratio and stop band: how-to/TABLES.txt, RATIO TABLE.
+
+TONE SOURCE (receive chains)
+  An HT (or a remote radio) on the node's input frequency, with the PL the receiver needs, set to the node's bandwidth.
+  Baofeng UV-5X3: menu 13 T-CTCS = PL, menu 5 WN = bandwidth. 1000 Hz tone: hold PTT, press CALL.
+  Keep the tone's deviation at the node's target deviation or less (2.5 kHz narrow, 4.0 kHz wide).
+  DTMF can't be used as the tone on simpleusb nodes (it is muted; RESEARCH.txt).
+  Yaesu VX-7R (1750 Hz only), once: F/W, then 0 (SET); dial to Misc Setup #3 MON/T-CAL; select T-CALL; press PTT. Tone: hold MONI.
+  Yaesu VX-8R / VX-8DR (1750 Hz only), once: hold MENU 1 s; dial to item 61 MONI/T-CALL; press MENU; dial to T-CALL; press PTT. Tone: hold MONI.
+
+STEPS
+1) Calibrate the node's TX first; note the deviation meter's final null-file reading.
+   a. how-to/2-USB-TX.txt. The final null-file reading is the step 4 reading (2.414 kHz on a node that reached target; the out-of-range reading on a node that didn't).
+
+2) Use test_deviation_meter.py on the input frequency; transmit the tone and note the tone deviation.
+   a. Start the meter:
+      # SDR computer: meter on dongle 0 at the repeater's input frequency, tuner gain 30 dB; Ctrl-C stops it (and its rtl_fm)
+      python3 <clone folder>/tools/test_deviation_meter.py --device 0 --freq <MHz>M --gain 30 --tone <1000 or 1750>
+   b. Transmit the tone for 10 s. Note the kHz value after "tone <Hz>Hz". Ctrl-C the meter.
+   c. It must be 2.4 kHz or less. If not, put the source radio in narrow (half deviation) and redo b.
+
+3) Use test_deviation_meter.py on the output frequency; transmit the tone and note the tone deviation.
+   a. Start the meter on the repeater's output frequency (same command, output MHz, same --tone).
+   b. Transmit the tone for 10 s. Note the kHz value after "tone <Hz>Hz".
+
+4) Adjust rxmixerset until step 3's deviation matches step 2's deviation x the ratio for step 1's reading (TABLES.txt, RATIO TABLE).
+   a. simpleusb-tune-menu: press 1 and choose the receiver's device. Press 2, type the new rxmixerset (0-999), press Enter twice.
+   b. Repeat step 3 after each change. Done within 2 % of the target.
+   c. At the end, repeat step 2 once: if it differs from the first step 2 reading by more than 1 %, use the average and recheck.
+   d. Too hot at a low rxmixerset: rxboost=0 in simpleusb.conf [<device>], restart Asterisk (as in how-to/4-USB-RX.txt step 5c).
+
+5) Save final receive level.
+   a. simpleusb-tune-menu: W, then 0. Check: grep -n -e '^rxmixerset' -e '^txdsplvl' /etc/asterisk/simpleusb_tune_<device>.conf
+   b. Ctrl-C the meter.

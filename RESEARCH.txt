@@ -1,0 +1,151 @@
+RESEARCH - the proof behind the quick-ref and how-to files (level 3). For checking the process, not for doing it.
+Source code read (behavior of the versions named; the HamVOIP 2022-01-22 build is not public, so every HamVOIP source fact is from
+the HamVOIP archive RPi2_Allstar_V1.0 and is an INFERENCE for that build):
+  MMDVM firmware 1a3b2ec (FM.cpp, CalFM.cpp); MMDVMHost 05b10ac (FMControl.cpp, Conf.cpp, FMNetwork.cpp); MMDVMCal 888aa8e;
+  HamVOIP archive RPi2_Allstar_V1.0 (app_rpt.c, chan_usrp.c, chan_simpleusb.c, config.c, simpleusb-tune-menu.c); ASL1 37b1ab6 and ASL3 app_rpt
+  (DTMF muting only). Filter responses are computed from the coefficients in that code (tools/two_tone_calc.py), not measured.
+
+1. REFERENCE SCALE
+  A 1004 Hz tone at 9600 peak (16-bit HamVOIP audio) = the node's standard deviation: 2.5 kHz narrow, 4.0 kHz wide.
+  Everything else follows from that: tones/ref-level-1004Hz-9600 must read the target deviation on the air, and a receiver is right when
+  a tone of D kHz reads 9600 x D / 2.5 (narrow) or 9600 x D / 4.0 (wide) at HamVOIP: 3840 or 2400 per kHz.
+  Carrier null: a tone at modulation index 2.404826 nulls the carrier, so a 1004 Hz tone nulls at 2.414 kHz deviation.
+  The null files are 9600 x 2.414 / 2.5 = 9271 peak (narrow) and 9600 x 2.414 / 4.0 = 5795 peak (wide), so both read 2.414 kHz on a
+  correctly set node, and the 9600 file then reads 2.500 / 4.000 kHz.
+
+2. THE DEVIATION METER (tools/test_deviation_meter.py; full notes in tools/test_deviation_meter.README.txt)
+  Reads rtl_fm's discriminator output; measures the tone's deviation in a band a few Hz wide around it, so PL and its harmonics don't
+  change it. Finds the tone within +/-2 % or +/-25 Hz of --tone and uses 2.404826 x the measured frequency as the null target.
+  Accuracy against synthetic signals through the real rtl_fm code: within 0.09 % for 1.5-5 kHz deviation, PL 67.0-250.3 Hz,
+  carrier offsets -3 to +6 kHz, carrier-to-noise down to 19 dB. On real transmitters it agreed with MMDVMCal's carrier null and with the
+  reference files (README of the tool).
+  MMDVMCal FM steps: the 12.5 kHz step is labelled 1039.5 Hz but plays about 1043.5 Hz (null 2.509 kHz; seen on air, cause not traced);
+  the 20 kHz step is labelled 1663 Hz but the firmware table repeats every 15 samples at 24 kHz = 1600 Hz (CalFM.cpp:36, 70-72, 110-117),
+  so its null is 3.848 kHz. mmdvm-tx-tables.pdf already uses those values.
+
+3. MMDVM TRANSMIT CHAIN
+  HamVOIP chan_usrp -> MMDVMHost [FM Network] (int16 / 65536) -> x TXAudioGain (FMControl.cpp:159) -> pre-emphasis -> 12-bit pack
+  (wraps above full scale, FMControl.cpp:166) -> firmware x3 upsample, x ExtAudioBoost, bandpass, + CTCSS, x FMTXLevel -> DAC -> TX pot -> radio.
+  FMTXLevel sets the deviation of the firmware's own cal tone, so the carrier null sets it independently of HamVOIP and MMDVMHost.
+  ExtAudioBoost (table 1) keeps the 12-bit packing clear of wrapping for the FMTXLevel found; TXAudioGain (table 2) is the calculated
+  starting value; both tables are drawn by diagrams/src/make_tables.py.
+  TXAudioGain is a plain multiplier, so the deviation is proportional to it; the ladder tools print the gain for each step as
+  INI_GAIN x STEP_AMP / NULL_AMP.
+  MMDVMHost pre-emphasis gain at 1004 Hz = 4.948 (from the filter coefficients, FMControl.cpp:51), so PreEmphasis=0 needs 4.948 x the
+  PreEmphasis=1 TXAudioGain for the same 1004 Hz level.
+  CTCSSLevel: CTCSS deviation = CTCSSLevel x 13 x 2.55 x D_target / S (S = 1530.3 narrow, 1596.8 wide), so it is linear;
+  7 = about 0.38 kHz narrow, 0.58 kHz wide (calculated, not measured). MMDVMHost keeps the LAST CTCSSLevel line it reads (Conf.cpp);
+  a second "CTCSSLevel=0" line silently turns CTCSS off.
+  MaxDevLevel is RX over-deviation blanking (any value but 0 replaces loud samples with a bleep, also toward HamVOIP), not a TX limiter.
+  STM32-DVM v3 boards: neither the board nor firmware 1a3b2ec limits deviation; ceilings are voltage only (DAC / op-amp on TX,
+  0-3.3 V ADC on RX, CLIP LED). The TX pot is after the DAC (level control, not a limiter).
+  A radio that clips: one MMDVM node clipped at about 2.93-3.04 kHz on every source (MMDVMCal 20 kHz step and the 9600 file); a
+  12.5 kHz-step sweep was linear to about 40 % TX level (0.059 kHz per %) with compression from about 45 %, so it stays narrow.
+
+4. USB (SIMPLEUSB) TRANSMIT CHAIN
+  app_rpt -> chan_simpleusb x1.09375, x txdsplvl/999 (linear voltage, can only cut), preemphasis, 6x hold + FIR to 48 kHz -> CM1xx DAC
+  (speaker volume: left txmixaset, right txmixbset, roughly log steps) -> radio. preemphasis changes the 1004 Hz level by only +0.08 dB.
+  So the mixer gets the level a little high (up to 10 % over 2.414 kHz) and txdsplvl trims it exactly.
+  simpleusb-tune-menu keys (HamVOIP archive source): 1 = choose device, 2 = rxmixerset, 3 = Tx A (txmixaset), 4 = Tx B (txmixbset),
+  W = write the tune file, 0 = exit. The 2015 source's save writes rxmixerset, txmixaset and txmixbset only; files saved by the 2022
+  build do contain txdsplvl= (inference: the 2022 build keeps it), so the how-to keeps the grep check.
+  At the bottom of the mixer range one step is about 1.9 dB, which is why txdsplvl does the fine trim there.
+  Out of gain range vs limiting: a chain out of gain range reads low by the same fraction at every level (one node: 0.857 x on the
+  null file, the 9600 file and two ladder steps); a limiting chain reads right on the null file and low on the 9600 file.
+  Level-dependent transmitter: one USB transmitter read 2.413 kHz on the null file (gain 1.0) and 3.748 kHz on the 9600 file (0.937 x),
+  nothing measured in between. Its TX gain therefore depends on level, which is why the ratio method keeps its input at 2.4 kHz or less.
+
+5. TWO-TONE EMPHASIS CHECK (tools/two_tone_read.py)
+  The 504 Hz and 2016 Hz files have the same peak (1600). Expected 2016/504 deviation ratios from the code's filters:
+  MMDVM PreEmphasis=1 with a flat radio: 4.12 (+12.3 dB); radio also pre-emphasizes: 15.3 (+23.7 dB); pre-emphasis not active: 1.01.
+  simpleusb preemphasis=yes, flat radio: 3.43 (+10.7 dB); radio also pre-emphasizes: 12.7 (+22.1 dB).
+  simpleusb preemphasis=no with a pre-emphasizing radio mic path: 3.51 (+10.9 dB); nothing pre-emphasizes: 0.955 (-0.4 dB).
+  On air, one USB node read 0.2 and 0.6 kHz (ratio about 3) with preemphasis=yes: right.
+  The rx-dev mode (receive check) is untested on a real receiver.
+
+6. RX BY USRP TEST NODE
+  Why: one meter reading of the source instead of an input/output pair, independent of the TX calibration, digital reading of the
+  level, and no other receiver can add to the reading.
+  Test node: tools/usrp_testnode.rpt (named .rpt because .gitignore excludes *.conf):
+     1990 = radio@127.0.0.1/1990,NONE   (lands in [nodes]; NONE = no IP check)
+     [1990]  rxchannel = USRP/127.0.0.1:34090:32090   duplex = 0
+  Node 1990 and ports 34090/32090 are invented; check no rpt.conf on the Pi uses them. duplex must be set (default 2, app_rpt.c:5996).
+  No idrecording, so it never IDs (5964-5965, 8911). linkmongain not set (= 1.0, 316, 6148-6150).
+  Loading: the stock rpt.conf ends with "#includeifexists custom/rpt.conf" inside [nodes]; config.c:714 accepts it and config.c:837
+  continues the current category, so the file's first line is a [nodes] entry. "rpt reload" adds and removes nodes without restarting
+  Asterisk (app_rpt.c:25238-25320, 22028-22066). usrp_testnode.sh refuses to overwrite a custom/rpt.conf with other contents and refuses
+  if the include line isn't inside [nodes]; tested against copies of five real rpt.conf files with a stub asterisk command.
+  One test node per Pi, because app_rpt rejects an incoming link from a node it can't look up and checks the caller's IP
+  (app_rpt.c:22690, 22710-22748); a node on the same Pi needs only its own [nodes] line and links over 127.0.0.1.
+  Link: "rpt cmd 1990 ilink 2 <node>" = monitor link (function_ilink case 2, 11675); "ilink 1 <node>" = unlink (11624). rpt cmd needs
+  exactly 6 words. 1990 receives the node's conference audio: its receiver plus every link into it (inference from the conference
+  design), so any other receiver monitored by the node must be unlinked first.
+  Gain on the way: none (erxgain / trxgain / linkmongain don't apply, 21296-21313; chan_usrp copies samples, chan_usrp.c:457-570).
+  1990 keys and sends every 20 ms frame to 127.0.0.1:34090 with no handshake, whether or not anything listens (19696, 19726;
+  unconnected UDP socket, chan_usrp.c:256-270, 557-568). chan_usrp binds its receive port to 127.0.0.1 only, so nothing outside the Pi
+  can reach it.
+  Codec: the link is an IAX2 call over 127.0.0.1; measured codec error on a 1000 Hz tone (ffmpeg encode/decode, the reader's estimate):
+  ulaw 0.9973-0.9978 (exactly 1000.0 Hz: 0.9941-1.0069), g726 32 kbit/s 0.9998-1.0001, gsm 0.9996-1.0019; ilbc not tested.
+  All inside the 1 % stop band. Which codec is chosen is an inference (callee's first allowed codec).
+  Reader: tools/usrp_pcap_level.py --listen 34090 binds 127.0.0.1:34090, reads USRP voice frames (32-byte header), prints per second:
+  second, peak, tone-Hz, tone-amp (a 9600-peak sine reads 9600; synthetic test 999.6 Hz / 9600 read 9596.5-9600.9). The first and last
+  second of a tone are partial, hence a middle second. It still reads tcpdump captures (codec-free reading of a node's own USRP port).
+  Repeat off: "rpt cmd <node> cop 3 0" sets txdisable (app_rpt.c:12322-12324), which gates the whole TX (19829) and also refuses NEW
+  connections (22520), so the test node is linked first; "cop 2 0" clears it and sends the "repeater enabled" message (12316-12319).
+  Link audio to 1990 is not gated by txdisable. MMDVM firmware repeat: LinkMode=1 calls linkSamples() instead of repeaterSamples()
+  (FM.cpp:94-99); both feed the network the same audio and RFAudioBoost is applied after the network tap, so turning the repeat off
+  doesn't change the reading.
+  Real check: one wide USB receiver went from rxmixerset 65 to about 390 (403 was predicted from the first reading); tone-amp 4434 vs
+  target 4464 (1.86 kHz x 2400); its repeat output then read 1.8 kHz vs 1.85 predicted.
+
+7. K FACTORS (the near-duplicates in how-to/TABLES.txt)
+  factor = receive-chain response at the test tone relative to 1004 Hz (from tools/two_tone_calc.py stage functions):
+     chain                                              941 Hz   1000 Hz   1336 Hz   1750 Hz
+     MMDVM, DeEmphasis=1 (FW bandpass x host bandpass x de-emphasis)   1.0706   1.0043   0.7146   0.4950
+     simpleusb plfilter=no deemphasis=no                0.9978   0.9999    1.0130    1.0283
+     simpleusb plfilter=yes deemphasis=no               -        0.9996    -         -
+     simpleusb plfilter=no deemphasis=yes               -        1.0033    -         -
+  K = 3840 or 2400 x the 1000 Hz factor: 3856 / 2410 (MMDVM), 3840 / 2400 (deemphasis=no), 3853 / 2408 (deemphasis=yes).
+  3856.5 is written 3856 (0.01 %). Radio-side emphasis changes the 1000 Hz result by under 0.4 %, so radio wiring doesn't matter at 1000 Hz.
+  At 1750 Hz it does: a simpleusb receiver with deemphasis=no reads 1.028 x if the radio's audio is flat (K 2468 wide) but
+  1.028 x 0.582 = 0.598 x if the radio de-emphasizes (K 1437): a factor of 1.72 apart, so a 1750 Hz test-node reading can't be trusted
+  until the receiver radio's audio type is known. That is why 1750 Hz uses the ratio method.
+  Linear controls: RXAudioGain multiplies the sample (FMControl.cpp:115, float x RXAudioGain / 2048), read as a float (Conf.cpp:981-982),
+  so new = old x target / reading is exact. RFAudioBoost is read with atoi (Conf.cpp:846-847): whole numbers only.
+  rxmixerset is the ALSA capture volume (not linear); its fraction becomes rxvoiceadj (x1.0 to 1.188), hence the 2 % stop band.
+  rxboost (simpleusb.conf): 0 = 20 dB attenuator in, 1 = out (the file's own comment). One narrow receiver read about 8900 against a
+  5644.8 target at a low rxmixerset; rxboost=0 fixed it.
+
+8. RX BY RATIO
+  Output / input deviation at the same tone = receive gain x transmit gain. With the TX calibrated, the TX gain at the null-file
+  level is the null-file reading / 2.414, so the receive gain is right when output / input = that ratio, provided the input level keeps
+  the output near the null-file level (2.4 kHz or less). Matching emphasis in the receiver and transmitter cancels: end-to-end
+  factors 0.9996-0.9999 at 1000 Hz; at 1750 Hz 1.032 (deemphasis=yes / preemphasis=yes), 1.027 (plfilter=yes, no emphasis),
+  1.003 (no emphasis either side) - all assuming flat radio audio.
+  Below 2.4 kHz the gain is taken as 1.0 x the null-file ratio: an INFERENCE (compression only lowers gain at higher levels; nothing
+  under 2.4 kHz was measured). Readings on 6 m fluctuated a fair amount on air; the source was re-read at the end (how-to step 4c).
+  If a source can't stay at 2.4 kHz or less, narrow (half deviation) on the source radio halves it.
+
+9. MMDVM LOCAL REPEAT (LinkMode=0)
+  The firmware repeats inside FM.cpp: ADC x RFAudioBoost, bandpass, + CTCSS, x FMTXLevel, DAC. It never passes HamVOIP or
+  MMDVMHost's RXAudioGain/TXAudioGain, so it is set by output/input on the air with RFAudioBoost after TX is done. Whole numbers only,
+  so the result can be off: one node went from 0.59 x at RFAudioBoost=1 (0.937 kHz in, about 0.55 out) to about 1.09 x at 2.
+
+10. TONE SOURCE
+  Must be steady (no acoustic coupling), one known tone, with the receiver's PL, measured by the meter rather than set, and not limited
+  (halving the level must halve the reading). Baofeng UV-5X3 CALL = 1000 Hz; Yaesu VX-7R / VX-8R / VX-8DR T-CALL = 1750 Hz only
+  (VX-7R manual p.34, VX-8DR manual p.45; item 61 verified for the VX-8DR only).
+  DTMF can't be used on simpleusb nodes: chan_simpleusb runs the DTMF detector with MUTECONF, app_rpt enables it at start-up and zeroes
+  the frames around a digit before the repeat and the links (verified in ASL1, ASL3 and the HamVOIP archive; inference for the 2022
+  build; not confirmed on air). chan_usrp has no DTMF detector.
+  A remote radio driven by software (a WAV with the 1000 Hz tone sent through it) worked as a source; its deviation is read on the
+  meter like any other.
+
+11. NOT VERIFIED
+  - All HamVOIP behavior is from the archive source, not the 2022-01-22 build.
+  - Codec chosen on the 127.0.0.1 IAX link; ilbc error.
+  - Conference relay of link audio to the test node (traced by design, not line by line).
+  - Receive gain under 2.4 kHz on a level-dependent transmitter (section 8).
+  - two_tone_read.py rx-dev on a real receiver; the 3853 K value on a real node.
+  - Why the MMDVMCal 12.5 kHz tone plays at about 1043.5 Hz.
+  - Python 3 version on the HamVOIP Pis (the tools are written for Python 3.5; the meter needs 3.9 and runs on the SDR computer).

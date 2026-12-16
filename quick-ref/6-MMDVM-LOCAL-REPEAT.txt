@@ -1,0 +1,8 @@
+MMDVM LOCAL REPEAT - repeat level on an MMDVM node that repeats in the firmware (LinkMode=0)
+How to do each step: how-to/6-MMDVM-LOCAL-REPEAT.txt
+
+1) Calibrate the node's TX first.
+2) Set RFAudioBoost=1 with LinkMode=0.
+3) Use test_deviation_meter.py on the input frequency; transmit the HT tone and note the tone deviation.
+4) Use test_deviation_meter.py on the output frequency; transmit the HT tone and note the tone deviation.
+5) Adjust RFAudioBoost (whole numbers) until step 4's reading is closest to step 3's.

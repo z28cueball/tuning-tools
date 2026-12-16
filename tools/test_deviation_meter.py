@@ -19,9 +19,9 @@
 # the rtl-sdr tools (rtl_fm). Network (rtl_tcp) input is not supported.
 #
 # Usage:
-#   python3 test_deviation_meter.py --device 0 --freq 224.06M [--gain 30] [--ppm 0]
+#   python3 test_deviation_meter.py --device 0 --freq 146.52M [--gain 30] [--ppm 0]
 #   rtl_fm -d 0 -M fm -f 224061700 -s 48000 -l 0 -g 30 - | python3 test_deviation_meter.py --tune-offset 1700
-#   python3 test_deviation_meter.py --print-cmd --freq 224.06M --gain 30
+#   python3 test_deviation_meter.py --print-cmd --freq 146.52M --gain 30
 # Options: --tone HZ  --pl auto|off|HZ  --window S  --rate HZ  --tune-offset HZ  --log  -h
 #
 # --device starts rtl_fm itself as a child process and stops it when this script
@@ -307,14 +307,14 @@ class Meter:
             t, p, m["peak"] / 1000.0, m["ofs"] / 1000.0, s, w)
 
 def parse_freq(t):
-    # "224.06M", "224060000", "446.325e6" -> Hz as an integer
+    # "146.52M", "146520000", "146.52e6" -> Hz as an integer
     mult = {"k": 1e3, "K": 1e3, "m": 1e6, "M": 1e6, "g": 1e9, "G": 1e9}
     try:
         if t and t[-1] in mult:
             return int(round(float(t[:-1]) * mult[t[-1]]))
         return int(round(float(t)))
     except ValueError:
-        raise SystemExit("cannot read frequency %r (use e.g. 224.06M)" % t)
+        raise SystemExit("cannot read frequency %r (use e.g. 146.52M)" % t)
 
 def rtl_fm_cmd(a):
     tune = parse_freq(a.freq) + a.tune_offset
@@ -337,7 +337,7 @@ def set_pdeathsig():
 def main():
     ap = argparse.ArgumentParser(description="Live FM deviation meter (reads rtl_fm output).")
     ap.add_argument("--device", type=int, help="RTL-SDR device index; starts rtl_fm itself")
-    ap.add_argument("--freq", help="frequency for rtl_fm, e.g. 224.06M (needed with --device)")
+    ap.add_argument("--freq", help="frequency for rtl_fm, e.g. 146.52M (needed with --device)")
     ap.add_argument("--gain", help="tuner gain in dB for rtl_fm (default: automatic)")
     ap.add_argument("--ppm", type=int, help="dongle frequency correction in ppm")
     ap.add_argument("--tune-offset", type=int, default=None,

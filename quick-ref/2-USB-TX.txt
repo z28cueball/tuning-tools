@@ -1,0 +1,9 @@
+USB TX - transmit level on a simpleusb (USB interface) node
+How to do each step: how-to/2-USB-TX.txt
+
+1) Play the 504 Hz and 2016 Hz files; note each tone deviation on the deviation meter.
+2) Use two_tone_read.py with step 1's readings to check preemphasis.
+3) Play the null reference file; set the TX mixer until the deviation meter reads 2.414 to 2.65 kHz.
+4) Adjust txdsplvl until the deviation meter reads 2.414 kHz.
+5) Play the 9600 file; check the deviation meter reads the target deviation.
+6) Save final transmit levels.

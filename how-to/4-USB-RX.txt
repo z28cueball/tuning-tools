@@ -1,0 +1,58 @@
+USB RX - receive level on a simpleusb (USB interface) node (USRP test node) - HOW TO
+Same step numbers as quick-ref/4-USB-RX.txt. <clone folder> = where this repository is cloned (README.txt).
+Needs: the tone source; the meter on the SDR computer; test node 1990 on the node's HamVOIP Pi (tools/usrp_testnode.sh).
+Files: rxmixerset= is in /etc/asterisk/simpleusb_tune_<device>.conf (set it in simpleusb-tune-menu). rxboost= is in /etc/asterisk/simpleusb.conf [<device>] and needs an Asterisk restart.
+K and the stop band: how-to/TABLES.txt, K TABLE.
+
+TONE SOURCE (receive chains)
+  An HT (or a remote radio) on the node's input frequency, with the PL the receiver needs, set to the node's bandwidth.
+  Baofeng UV-5X3: menu 13 T-CTCS = PL, menu 5 WN = bandwidth. 1000 Hz tone: hold PTT, press CALL.
+  Keep the tone's deviation at the node's target deviation or less (2.5 kHz narrow, 4.0 kHz wide).
+  DTMF can't be used as the tone on simpleusb nodes (it is muted; RESEARCH.txt).
+
+STEPS
+1) Use test_deviation_meter.py on the input frequency; transmit the HT tone and note the tone deviation.
+   a. Start the meter and leave it running:
+      # SDR computer: meter on dongle 0 at the node's input frequency, tuner gain 30 dB; Ctrl-C stops it (and its rtl_fm)
+      python3 <clone folder>/tools/test_deviation_meter.py --device 0 --freq <MHz>M --gain 30 --tone 1000
+   b. Transmit the HT 1000 Hz tone for 10 s. Note the kHz value after "tone 1000.0Hz".
+
+2) Use usrp_testnode.sh to add test node 1990; unlink the node from other nodes and link it to 1990.
+   a. Node's Pi (HamVOIP, root):
+      # copies tools/usrp_testnode.rpt to /etc/asterisk/custom/rpt.conf and reloads app_rpt; the list it prints must include 1990
+      <clone folder>/tools/usrp_testnode.sh add
+   b. Drop every link that brings other audio into the node (for example other receivers it monitors):
+      # list the node's links
+      asterisk -rx "rpt nodes <node>"
+
+      # unlink one of them (repeat for each)
+      asterisk -rx "rpt cmd <node> ilink 1 <other node>"
+   c. Link the test node to the node (monitor only; 1990 sends nothing back):
+      asterisk -rx "rpt cmd 1990 ilink 2 <node>"
+
+3) Optional: turn the node's local repeat off.
+   a. Only so nobody hears the tone; the reading is the same either way. Link the test node first (cop 3 refuses new links).
+   b. HamVOIP repeat (duplex=2):
+      # transmitter off for everything (repeat, links, IDs) until cop 2
+      asterisk -rx "rpt cmd <node> cop 3 0"
+   c. A remote receiver heard through another node: drop that link on the other node (rpt cmd <other node> ilink 1 <receiver node>).
+   d. A radio that repeats internally: nothing to turn off.
+
+4) Use usrp_pcap_level.py; transmit the HT tone and note tone-amp.
+   a. Node's Pi: start the reader and leave it running:
+      # prints one line per second: second, peak, tone-Hz, tone-amp
+      python3 <clone folder>/tools/usrp_pcap_level.py --listen 34090 --tone 1000
+   b. Transmit the HT tone for 10 s. Note tone-amp from a middle second (not the first or last second of the tone).
+
+5) Adjust rxmixerset until step 4's tone-amp matches step 1's deviation x K (TABLES.txt, K TABLE).
+   a. simpleusb-tune-menu: press 1 and choose the device. Press 2, type the new rxmixerset (0-999), press Enter twice.
+   b. Repeat step 4 after each change. Done when tone-amp is within 2 % of the target.
+   c. Still too hot at a low rxmixerset: set rxboost=0 in simpleusb.conf [<device>] (0 = 20 dB attenuator in) and restart Asterisk, then go on from a. rxboost=1 is the opposite (attenuator out) for a receiver that is too quiet at 999.
+   d. If the tune file's rxmixerset= line is commented out, the value in effect is the code default 500.
+
+6) Save final receive level.
+   a. simpleusb-tune-menu: W, then 0. Check: grep -n -e '^rxmixerset' -e '^txdsplvl' /etc/asterisk/simpleusb_tune_<device>.conf (rxmixerset= uncommented with your value; txdsplvl= still there).
+   b. Ctrl-C the reader and the meter.
+   c. If repeat was turned off in step 3: asterisk -rx "rpt cmd <node> cop 2 0"; or relink the remote receiver.
+   d. Unlink the test node: asterisk -rx "rpt cmd 1990 ilink 1 <node>"; relink the links dropped in step 2 (ilink 2 = monitor, ilink 3 = transceive, as they were).
+   e. When that Pi is done: <clone folder>/tools/usrp_testnode.sh remove (deletes /etc/asterisk/custom/rpt.conf, reloads; 1990 must be gone from the list).

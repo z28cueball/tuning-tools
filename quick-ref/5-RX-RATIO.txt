@@ -1,0 +1,9 @@
+RX BY RATIO - receive level by comparing a repeater's input and output (simpleusb repeater)
+For a repeater whose receiver can't use the test node (for example when the only tone the source can send is 1750 Hz).
+How to do each step: how-to/5-RX-RATIO.txt
+
+1) Calibrate the node's TX first; note the deviation meter's final null-file reading.
+2) Use test_deviation_meter.py on the input frequency; transmit the tone and note the tone deviation.
+3) Use test_deviation_meter.py on the output frequency; transmit the tone and note the tone deviation.
+4) Adjust rxmixerset until step 3's deviation matches step 2's deviation x the ratio for step 1's reading (TABLES.txt, RATIO TABLE).
+5) Save final receive level.

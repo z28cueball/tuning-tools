@@ -1,0 +1,73 @@
+MMDVM TX - transmit level on an MMDVM board node - HOW TO
+Same step numbers as quick-ref/1-MMDVM-TX.txt. <clone folder> = where this repository is cloned (README.txt).
+Files: <MMDVM.ini> = the MMDVM.ini that MMDVMHost runs with. "Restart MMDVMHost" = your usual service restart; it drops the node's USRP link for a moment.
+Target deviation: 2.5 kHz narrow, 4.0 kHz wide. Meter reference values: how-to/TABLES.txt, METER VALUES.
+
+THE METER (steps 2, 5, 7, 8, 9)
+  # SDR computer: meter on dongle 0 at the node's transmit frequency, tuner gain 30 dB; Ctrl-C stops it (and its rtl_fm)
+  python3 <clone folder>/tools/test_deviation_meter.py --device 0 --freq <MHz>M --gain 30 --tone <tone Hz>
+  Reading = the kHz value after "tone <Hz>Hz" on the meter line. PL deviation = the kHz value after "PL <Hz>Hz".
+
+PLAYING A TONE FILE
+  duplex=1 or duplex=2 node:
+    # play a tone file on the node's own transmitter (full path, without .sln)
+    asterisk -rx "rpt localplay <node> <clone folder>/tones/<file>"
+  duplex=0 node (localplay transmits nothing there; playback is also sent by every linked node, so drop the links first):
+    # drop all of the node's links (*76 must be 76=ilink,6 in the node's [functions] stanza)
+    asterisk -rx "rpt fun <node> *76"
+
+    # play the file
+    asterisk -rx "rpt playback <node> <clone folder>/tones/<file>"
+
+    # afterwards relink each link that was up (*73 must be 73=ilink,3 in [functions])
+    asterisk -rx "rpt fun <node> *73<other node>"
+
+STEPS
+1) Set the tuning start values in MMDVM.ini.
+   a. [FM Network]: PreEmphasis=1.
+   b. [FM]: RFAudioBoost=1 and CTCSSLevel=0. Exactly one CTCSSLevel= line (MMDVMHost uses the last one it reads).
+   c. [Modem]: an explicit FMTXLevel= line after TXLevel=, so FM doesn't follow TXLevel (shared with the digital modes). Leave TXLevel= and RXLevel= as they are.
+
+2) Use MMDVMCal and the deviation meter to find the Bessel null; save it as FMTXLevel.
+   a. Stop MMDVMHost. Run: MMDVMCal <UARTSpeed> <UARTPort> (both from [Modem]).
+   b. Press F until it prints "FM 12.5Khz channel spacing with 2.50Khz Deviation (1039.5hz)" (2 presses from a fresh start). Wide node: "FM 20Khz channel spacing with 4.0Khz Deviation (1663hz)" (4 presses).
+   c. Start the meter on the transmit frequency: --tone 1039.5 for the narrow step, --tone 1600 for the wide step (it plays 1600 Hz, not 1663).
+   d. Press <space> to transmit. Press T (up) or t (down), 0.5 % per press, until the meter's tone kHz value equals the target it prints after "vs" (about 2.509 narrow, 3.848 wide). An SDR showing the carrier null gives the same point.
+   e. Press <space> to stop, q to quit. Enter the "TX Level: xx.x%" MMDVMCal shows in [Modem] FMTXLevel=. Start MMDVMHost.
+   f. If the wide step never reaches its target by 100 %, the node is narrow: redo with the narrow step.
+
+3) Use mmdvm-tx-tables.pdf table 1 to set ExtAudioBoost.
+   a. Find step 2's FMTXLevel in table 1; enter that ExtAudioBoost in [FM] ExtAudioBoost=.
+   b. An FMTXLevel less than 20.2 still gets ExtAudioBoost=5; note it, because the board TX pot is too hot for FM (on-site pot change only).
+
+4) Use mmdvm-tx-tables.pdf table 2 to set the starting TXAudioGain.
+   a. Read table 2 at step 3's ExtAudioBoost, narrow or wide column; enter it in [FM Network] TXAudioGain=.
+   b. Restart MMDVMHost (CTCSSLevel=0 still in place).
+
+5) Play the 504 Hz and 2016 Hz files; note each tone deviation on the deviation meter.
+   a. Meter with --tone 504; play tones/two-tone-504Hz-1600 (PLAYING A TONE FILE); note the reading.
+   b. Meter with --tone 2016; play tones/two-tone-2016Hz-1600; note the reading.
+
+6) Use two_tone_read.py with step 5's readings to check PreEmphasis.
+   a. Run (readings in kHz):
+      python3 <clone folder>/tools/two_tone_read.py tx-dev mmdvm <step 5a reading> <step 5b reading>
+   b. It prints the nearest case. Right (PreEmphasis=1, flat radio): the 2016 Hz reading is about 4.1 x the 504 Hz reading.
+   c. Radio adds its own pre-emphasis (about 15 x): set PreEmphasis=0 and TXAudioGain= step 4's value x 4.948; restart MMDVMHost.
+   d. Pre-emphasis not active (about 1.0 x): check the PreEmphasis=1 line is in [FM Network] and MMDVMHost was restarted.
+
+7) Play the null reference file; adjust TXAudioGain until the deviation meter reads 2.414 kHz.
+   a. Narrow: tones/ref-narrow-1004Hz-9271. Wide: tones/ref-wide-1004Hz-5795. Meter with --tone 1004.
+   b. Change [FM Network] TXAudioGain=, restart MMDVMHost, play the file again. Done at 2.390-2.438 kHz (1 %).
+   c. Ladder instead (one restart): run
+      NODE=<node> TARGET=<narrow|wide> METHOD=<localplay|playback> INI_GAIN=<TXAudioGain now> bash <clone folder>/tools/hamvoip_step_tones.sh
+      It plays 25 steps (6 s each, about 4 minutes) and prints each step's "equivalent TXAudioGain". Enter the value printed for the step where the meter reads 2.414 kHz, restart MMDVMHost, and play the null file again. PRE_GAIN=1 if PreEmphasis=0. With METHOD=playback (duplex=0) drop and relink the links yourself.
+   d. Best step is the first or the last: make a wider ladder with python3 <clone folder>/tools/make_step_tones.py <narrow|wide> --span-db 6 --outdir <new folder> and run the ladder with DIR=<new folder>. Finer: --center <that step's peak> --step-db 0.05 --span-db 0.5.
+   e. Live, no restarts: python3 <clone folder>/tools/usrp_level_stepper.py tx --help (Asterisk on that Pi must be stopped while it runs).
+
+8) Play the 9600 file; check the deviation meter reads the target deviation.
+   a. Play tones/ref-level-1004Hz-9600, meter with --tone 1004. Narrow: 2.45-2.55 kHz. Wide: 3.92-4.08 kHz (2 %).
+   b. Step 7 right but this file more than 2 % low: the radio or the board is limiting. Note both readings; don't raise the gain.
+
+9) Set CTCSSLevel; check the PL deviation on the deviation meter.
+   a. Set [FM] CTCSSLevel= (one line) and restart MMDVMHost. 7 gives about 0.38 kHz PL deviation narrow and 0.58 kHz wide (calculated, not measured).
+   b. Play the 9600 file; read the PL deviation on the meter. Change CTCSSLevel until it reads the PL deviation you want (it is linear). Leave CTCSSFrequency= alone.

@@ -1,0 +1,10 @@
+MMDVM RX - receive level on an MMDVM board node (USRP test node)
+How to do each step: how-to/3-MMDVM-RX.txt
+
+1) Check MMDVM.ini has MaxDevLevel=0 and one CTCSSLevel line.
+2) Use test_deviation_meter.py on the input frequency; transmit the HT tone and note the tone deviation.
+3) Use usrp_testnode.sh to add test node 1990; unlink the node from other nodes and link it to 1990.
+4) Optional: turn the node's local repeat off.
+5) Use usrp_pcap_level.py; transmit the HT tone and note tone-amp.
+6) Adjust RXAudioGain until step 5's tone-amp matches step 2's deviation x K (TABLES.txt, K TABLE).
+7) Save final receive level.

@@ -21,9 +21,9 @@
 # folder and everything above it; which user Asterisk runs as on HamVOIP 2022 is unverified, so if Asterisk
 # reports that it cannot open the file, check the read and execute permissions on the clone folder.
 
-TARGET="${TARGET:-wide}"                                  # wide (or unknown) = 4.0 kHz target; narrow = 2.5 kHz target (446.325)
-NODE="${NODE:-597862}"                                  # HamVOIP node that transmits (444.0 = 597862, 145.13 = 597860, 446.325 = 403983, 147.42 = 403984)
-METHOD="${METHOD:-localplay}"                             # localplay for duplex=1 nodes (444.0, 145.13); playback for duplex=0 nodes (446.325, 147.42)
+TARGET="${TARGET:-wide}"                                  # wide (or unknown) = 4.0 kHz target; narrow = 2.5 kHz target
+NODE="${NODE:-}"                                        # HamVOIP node number of the node under test (required)
+METHOD="${METHOD:-localplay}"                             # localplay for duplex=1 or 2 nodes; playback for duplex=0 nodes
 DIR="${DIR:-}"                                         # folder with the step files; empty = tones/steps-$TARGET next to this script's tools folder
 NULL_AMP="${NULL_AMP:-}"                                    # peak of the single null tone; empty = 5795 for wide, 9271 for narrow
 INI_GAIN="${INI_GAIN:-0.538}"                               # TXAudioGain currently in MMDVM.ini [FM Network] (invented example value)
@@ -31,6 +31,12 @@ PRE_GAIN="${PRE_GAIN:-4.948}"                               # MMDVMHost pre-emph
 PAUSE="${PAUSE:-3}"                                      # seconds of silence between tones
 FIRST="${FIRST:-1}"                                      # first step number to play
 LAST="${LAST:-99}"                                      # last step number to play
+
+# stop if NODE was not set
+if [ -z "$NODE" ]; then
+  echo "set NODE first, for example: NODE=<node number> TARGET=narrow INI_GAIN=<TXAudioGain now in MMDVM.ini> bash tools/hamvoip_step_tones.sh"
+  exit 1
+fi
 
 # find this script's folder as an absolute path (cd + pwd, works without readlink)
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -59,13 +65,7 @@ echo "step files: $DIR   null amplitude: $NULL_AMP"
 # for duplex=0 nodes, print the commands you must run yourself before and after (this script never runs them)
 if [ "$METHOD" = playback ]; then
   echo "METHOD=playback: this script does NOT drop or relink. Run these yourself first and after:"
-  case $NODE in
-    403983) echo "  before: asterisk -rx \"rpt fun 403983 *76\""
-            echo "  after:  asterisk -rx \"rpt fun 403983 *73597860\" and asterisk -rx \"rpt fun 403983 *73597862\"";;
-    403984) echo "  before (on the 6m RX Pi): asterisk -rx \"rpt fun 403984 *76\""
-            echo "  after (on the hub, node 403980): asterisk -rx \"rpt fun 403980 *73403984\"";;
-    *)      echo "  drop the node's links before, relink them after (see MMDVM-TX-steps.txt)";;
-  esac
+  echo "  drop all of node $NODE's links before, relink them after (how-to/1-MMDVM-TX.txt, PLAYING A TONE FILE)"
 fi
 
 # play each step file in name order (names are zero-padded, so name order = amplitude order)

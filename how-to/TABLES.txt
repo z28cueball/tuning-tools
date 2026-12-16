@@ -1,0 +1,54 @@
+TABLES - values the how-to files point to. Plain multipliers; the math behind them is in RESEARCH.txt.
+
+K TABLE (how-to/3-MMDVM-RX.txt step 6, how-to/4-USB-RX.txt step 5)
+  Target tone-amp = the HT tone deviation in kHz (meter) x K.
+  Example: HT tone reads 1.47 kHz on a narrow simpleusb receiver: target tone-amp = 1.47 x 3840 = 5644.8.
+
+  Test tone   Receive chain (setting that decides it)                 Narrow (2.5 kHz)   Wide (4.0 kHz)
+  1000 Hz     MMDVM node, [FM Network] DeEmphasis=1                    3856               2410
+  1000 Hz     simpleusb, deemphasis=no (plfilter=yes or no)            3840               2400
+  1000 Hz     simpleusb, deemphasis=yes                                3853 *             2408
+  1004 Hz     any of the above                                         3840               2400
+  1750 Hz     don't use the test node; use the ratio method (how-to/5-RX-RATIO.txt)
+  * calculated the same way as the others; not used on a real node yet.
+
+  Why there are near-duplicates (2400 / 2408 / 2410 and 3840 / 3853 / 3856):
+    The base is the kit's reference: a 1004 Hz tone at 9600 peak = the standard deviation. 9600 / 2.5 kHz = 3840 (narrow) and
+    9600 / 4.0 kHz = 2400 (wide). The HT tone is 1000 Hz, not 1004 Hz, and a de-emphasizing receive chain passes 1000 Hz a little
+    hotter than 1004 Hz. So K gets a small correction for that chain:
+      MMDVM DeEmphasis=1: x 1.0043 -> 3840 x 1.0043 = 3856, 2400 x 1.0043 = 2410
+      simpleusb deemphasis=yes: x 1.0033 -> 2400 x 1.0033 = 2408, 3840 x 1.0033 = 3853
+      simpleusb deemphasis=no: x 0.9996 to 0.9999 -> stays 3840 / 2400 (the difference is less than 0.05 %)
+    The corrections are 0.3 % and 0.4 %, so mixing them up costs less than the 1 % / 2 % stop band, but the right row is exact.
+
+  Stop band: RXAudioGain within 1 % of the target; rxmixerset within 2 % (its steps are coarser).
+
+RATIO TABLE (how-to/5-RX-RATIO.txt step 4)
+  Target output reading = input reading (step 2) x the ratio. Keep the input reading at 2.4 kHz or less.
+  The ratio = the node's final null-file reading from its TX calibration / 2.414.
+
+  Final null-file reading (USB TX step 4)    Ratio
+  2.414 kHz (node reached target)            1.00
+  2.07 kHz                                   0.86
+  any other reading R                        R / 2.414
+
+  Why 2.4 kHz or less: a transmitter's gain is only known at the null-file level (about 2.4 kHz out). Levels more than 2.4 kHz out can compress
+  (one transmitter measured 1.00 at about 2.4 kHz out and 0.937 at 4.0 kHz out).
+  Tone: 1000 Hz or 1750 Hz. For a receiver and transmitter with matching emphasis the ratio is the same at both (RESEARCH.txt).
+  Stop band: within 2 % of the target output reading.
+
+METER VALUES (tools/test_deviation_meter.py; the tone kHz value)
+  File / tone                               Narrow node      Wide node
+  tones/ref-narrow-1004Hz-9271 (null file)  2.414 kHz        -
+  tones/ref-wide-1004Hz-5795 (null file)    -                2.414 kHz
+  tones/ref-level-1004Hz-9600 (9600 file)   2.500 kHz        4.000 kHz
+  MMDVMCal "12.5Khz ... 2.50Khz" step       2.509 kHz (it plays about 1043.5 Hz; run the meter with --tone 1039.5)
+  MMDVMCal "20Khz ... 4.0Khz" step                           3.848 kHz (it plays 1600 Hz; run the meter with --tone 1600)
+  2.414 kHz = 2.404826 x 1004 Hz, the first carrier null of a 1004 Hz tone; the meter prints its own null target after "vs".
+  Stop bands: null file within 1 % (2.390-2.438 kHz); 9600 file within 2 % (2.45-2.55 narrow, 3.92-4.08 wide).
+
+TWO-TONE CHECK (2016 Hz reading / 504 Hz reading; two_tone_read.py prints the verdict)
+  Chain and setting                            Right setting      Radio also pre-emphasizes   Nothing pre-emphasizes
+  MMDVM, PreEmphasis=1                         about 4.1          about 15                    about 1.0
+  simpleusb, preemphasis=yes                   about 3.4          about 12.7                  -
+  simpleusb, preemphasis=no                    about 3.5 (radio pre-emphasizes)   -           about 0.95

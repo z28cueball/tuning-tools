@@ -1,6 +1,6 @@
 #!/bin/bash
 # usrp_testnode.sh - adds or removes the receive-calibration test node 1990 on this HamVOIP Pi (run as root).
-# Node 1990 and UDP ports 34090/32090 are invented for this test (unused in the 2026-12-11 config grab).
+# Node 1990 and UDP ports 34090/32090 are invented for this test (check that no rpt.conf on the Pi already uses them).
 # add:    writes tools/usrp_testnode.rpt to /etc/asterisk/custom/rpt.conf (rpt.conf includes that file at its
 #         end, inside [nodes]), then "rpt reload", then lists the local nodes (1990 must be listed).
 # remove: deletes /etc/asterisk/custom/rpt.conf (only if it is this test node's file), then "rpt reload".

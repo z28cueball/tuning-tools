@@ -1,0 +1,9 @@
+USB RX - receive level on a simpleusb (USB interface) node (USRP test node)
+How to do each step: how-to/4-USB-RX.txt
+
+1) Use test_deviation_meter.py on the input frequency; transmit the HT tone and note the tone deviation.
+2) Use usrp_testnode.sh to add test node 1990; unlink the node from other nodes and link it to 1990.
+3) Optional: turn the node's local repeat off.
+4) Use usrp_pcap_level.py; transmit the HT tone and note tone-amp.
+5) Adjust rxmixerset until step 4's tone-amp matches step 1's deviation x K (TABLES.txt, K TABLE).
+6) Save final receive level.

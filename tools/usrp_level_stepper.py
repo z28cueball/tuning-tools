@@ -3,10 +3,10 @@
 so TX levels can be stepped live (no MMDVMHost restart per step) while you watch the carrier on an SDR.
 
 Convention: a 1004 Hz tone at 9600 peak = the node's target deviation (4.0 kHz wide/unknown, 2.5 kHz
-for 446.325). The Bessel-null tone is 5795 peak (wide) or 9271 peak (narrow) = 9600 x 2.405 x 1004 / target.
+narrow). The Bessel-null tone is 5795 peak (wide) or 9271 peak (narrow) = 9600 x 2.405 x 1004 / target.
 
   tx : sends a 1004 Hz tone to MMDVMHost in fine steps (default 0.25 dB, +/-3 dB) around the null
-       amplitude (--null-amp, default 5795; 446.325: --null-amp 9271), stepping automatically or with
+       amplitude (--null-amp, default 5795; narrow node: --null-amp 9271), stepping automatically or with
        + / - keys. For each step it prints the TXAudioGain that would make the single null tone null:
            NEW_GAIN = INI_GAIN x STEP_AMP / NULL_AMP
        (deviation is proportional to INI_GAIN x peak; the null seen at STEP_AMP needs NEW_GAIN x NULL_AMP
@@ -25,10 +25,10 @@ while this runs, and started again afterwards. Nothing else changes; MMDVM.ini i
 Python 3 standard library only (whether the HamVOIP Pi has Python 3 is not known; check first).
 Nothing is left running when it exits (Ctrl-C or q stops it; an unkey packet is sent).
 
-examples (invented addresses; use LocalAddress:LocalPort and GatewayAddress:GatewayPort from [FM Network]):
-  python3 usrp_level_stepper.py tx --mmdvm 127.0.0.1:34001 --bind 127.0.0.1:32001 --ini-gain 0.538
-  python3 usrp_level_stepper.py tx --mmdvm 127.0.0.1:34001 --bind 127.0.0.1:32001 --ini-gain 0.516 --null-amp 9271 --interactive
-  python3 usrp_level_stepper.py rx --bind 127.0.0.1:32001 --ini-gain 1.0
+examples (<...> = LocalAddress:LocalPort and GatewayAddress:GatewayPort from [FM Network]; gains are examples):
+  python3 usrp_level_stepper.py tx --mmdvm <LocalAddress>:<LocalPort> --bind <GatewayAddress>:<GatewayPort> --ini-gain 0.538
+  python3 usrp_level_stepper.py tx --mmdvm <LocalAddress>:<LocalPort> --bind <GatewayAddress>:<GatewayPort> --ini-gain 0.516 --null-amp 9271 --interactive
+  python3 usrp_level_stepper.py rx --bind <GatewayAddress>:<GatewayPort> --ini-gain 1.0
 """
 import argparse, cmath, math, select, socket, struct, sys, time
 
@@ -152,7 +152,7 @@ t.add_argument('--bind', required=True, help='MMDVMHost [FM Network] GatewayAddr
 t.add_argument('--freq', type=float, default=1004.0, help='tone Hz (default 1004)')
 t.add_argument('--ini-gain', type=float, default=1.0, help='TXAudioGain currently in MMDVM.ini')
 t.add_argument('--preemph', type=int, default=1, help='PreEmphasis currently in MMDVM.ini (for the wrap warning)')
-t.add_argument('--null-amp', type=float, default=NULL_WIDE, help='null tone peak: 5795 wide/unknown (default), 9271 narrow (446.325)')
+t.add_argument('--null-amp', type=float, default=NULL_WIDE, help='null tone peak: 5795 wide/unknown (default), 9271 narrow')
 t.add_argument('--span-db', type=float, default=3.0, help='+/- range around the null amplitude (default 3 dB)')
 t.add_argument('--step-db', type=float, default=0.25, help='step size (default 0.25 dB)')
 t.add_argument('--start', type=float, default=0.0, help='instead of the fine ladder: first peak of a geometric range')

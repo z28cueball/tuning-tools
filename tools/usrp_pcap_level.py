@@ -4,7 +4,7 @@
 #   --listen PORT   receive the USRP packets that an Asterisk USRP channel sends to 127.0.0.1:PORT (for the
 #                   test node in tools/usrp_testnode.rpt: --listen 34090). Runs until Ctrl-C. No root needed.
 #   <capture.pcap>  read a tcpdump capture instead, for example
-#                   tcpdump -i any -w /tmp/usrp.pcap udp port 34042 or udp port 32042
+#                   tcpdump -i any -w /tmp/usrp.pcap udp port <LocalPort> or udp port <GatewayPort>
 #                   (one line per second and per direction).
 # --tone HZ measures the level at that frequency only (searched +/-3 Hz in 0.1 Hz steps). Give --tone twice
 # (for example --tone 504 --tone 2016) for two tones. Without --tone it locks onto the strongest tone near its

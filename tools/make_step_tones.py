@@ -5,7 +5,7 @@
 usage: python3 make_step_tones.py <wide|narrow> [--step-db 0.25] [--span-db 3] [--secs 6]
                                   [--freq 1004] [--center <peak>] [--outdir <folder>]
 
-Convention: a 1004 Hz tone at 9600 peak = the node's target deviation (wide/unknown 4.0 kHz, 446.325
+Convention: a 1004 Hz tone at 9600 peak = the node's target deviation (wide/unknown 4.0 kHz,
 narrow 2.5 kHz). The null tone is 5795 peak (wide) or 9271 peak (narrow): 9600 x 2.405 x 1004 / target.
 Files are written at null_amp x 10^(k x step_db / 20) for k = -N .. +N, N = span_db / step_db.
 File name: step-<wide|narrow>_<NN>_<m|p><dB offset from the null amplitude>dB_<peak>.sln
